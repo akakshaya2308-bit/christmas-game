@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Christmas Gift World — 3D Workshop & Personal House</title>
+  <link rel="stylesheet" href="/css/main.css" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "/vendor/three/build/three.module.js",
+      "three/addons/": "/vendor/three/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+
+<div id="hud">
+  <div class="hud-top">
+    <div>
+      <div class="hud-brand">
+        <h1>🎄 Christmas Gift World</h1>
+        <div class="sub">
+          <span>NORTH POLE 3D</span>
+          <span class="hud-zone-pill" id="zone-label">MAIN WAREHOUSE</span>
+        </div>
+      </div>
+      <div class="hud-nav">
+        <button class="nav-pill" data-nav="house">🏠 My House</button>
+        <button class="nav-pill active" data-nav="warehouse">🏭 Warehouse</button>
+        <button class="nav-pill" data-nav="wrapping">🎀 Wrapping</button>
+        <button class="nav-pill" data-nav="dispatch">🛷 Dispatch</button>
+        <button class="nav-pill" id="btn-customize-house" style="display:none;">🎨 Customize</button>
+      </div>
+    </div>
+
+    <div class="hud-right">
+      <div class="hud-status-row">
+        <button class="nav-pill" id="btn-gifts-history" style="display:none;">🎁 My Gifts</button>
+        <button class="nav-pill" id="btn-notifs" style="display:none;">🔔 <span class="notif-badge" id="notif-badge" style="display:none;">0</span></button>
+        <button class="nav-pill" id="btn-account">👤 Sign In</button>
+        <button class="nav-pill" id="btn-music">♪ ON</button>
+        <a href="/admin" class="nav-pill accent-red" target="_blank" rel="noopener">🛠 Admin</a>
+      </div>
+      <div class="carry-chip" id="carry-chip">Pick up a 3D gift to begin</div>
+    </div>
+  </div>
+
+  <!-- Warehouse Gift Keyword Search -->
+  <div id="search-bar">
+    <div class="search-input-wrap">
+      <span style="font-size:14px;">🔍</span>
+      <input type="text" id="gift-search-input" placeholder="Search gifts by name or keyword (e.g. teddy, rocket, music)..." autocomplete="off" />
+      <button class="btn btn-ghost btn-sm" id="btn-clear-search" style="display:none;padding:3px 7px;">✕</button>
+    </div>
+    <div class="search-results" id="gift-search-results"></div>
+  </div>
+
+  <!-- Active Guided Waypoint Chip -->
+  <div id="waypoint-chip">
+    <span id="waypoint-text">Guiding to Gift...</span>
+    <button class="btn btn-gold btn-sm" id="btn-glide-waypoint">Walk There</button>
+    <button class="btn btn-ghost btn-sm" id="btn-clear-waypoint">Clear</button>
+  </div>
+
+  <div id="crosshair"></div>
+  <div id="prompt"></div>
+  <div id="help-strip">
+    <b>WASD</b> Move &nbsp; <b>MOUSE</b> Look &nbsp; <b>SHIFT</b> Sprint &nbsp; <b>SPACE</b> Jump<br>
+    <b>E</b> Pick Up / Wrap / Dispatch / Open Gift &nbsp; <b>Q</b> Drop &nbsp; <b>/</b> Search &nbsp; <b>ESC</b> Menu
+  </div>
+</div>
+
+<!-- TITLE / PAUSE OVERLAY -->
+<div id="center-overlay">
+  <div class="hero-card">
+    <div style="font-size:34px;margin-bottom:4px;">❄ ✦ 🎄 ✦ ❄</div>
+    <h2>Christmas Gift World</h2>
+    <p>Explore Santa's cartoon-realistic 3D Gift Warehouse, search for gifts by keyword, wrap them fitted to their exact 3D shape, send presents to registered players' emails, and unwrap surprises under your own customizable Christmas tree!</p>
+    <div class="hero-actions">
+      <button class="btn btn-gold btn-lg" id="btn-play">PLAY AS SANTA</button>
+      <button class="btn btn-crimson" id="btn-start-auth">👤 Sign In / Register</button>
+      <button class="btn btn-ghost" id="btn-start-house">🏠 My House</button>
+    </div>
+    <div style="margin-top:16px;font-size:11.5px;color:#9fc0b5;">
+      Tip: Click anywhere in the 3D scene to look around • Separate Admin Portal at <a href="/admin" style="color:var(--gold-bright);">/admin</a>
+    </div>
+  </div>
+</div>
+
+<!-- PERSONAL HOUSE CUSTOMIZER DRAWER -->
+<aside id="house-drawer">
+  <div class="drawer-hdr">
+    <div>
+      <div style="font-family:Georgia,serif;font-weight:700;color:var(--gold-bright);font-size:16px;">🏠 Customize My House</div>
+      <div style="font-size:11px;color:var(--muted);">Changes preview live &amp; save to your account</div>
+    </div>
+    <button class="icon-close" id="btn-close-house-drawer">✕</button>
+  </div>
+  <div class="drawer-body">
+    <div class="field"><label>House Name</label><input type="text" id="hc-title" maxlength="60" /></div>
+    <div class="field"><label>House Theme</label>
+      <select id="hc-theme">
+        <option value="cozy_cabin">Cozy Timber Cabin</option>
+        <option value="candy_cottage">Candy Cane Cottage</option>
+        <option value="winter_palace">Frosted Winter Palace</option>
+        <option value="nordic_pine">Nordic Pine Lodge</option>
+      </select>
+    </div>
+    <div class="form-grid">
+      <div class="field"><label>Exterior Color</label><input type="color" id="hc-ext-color" /></div>
+      <div class="field"><label>Roof Color</label><input type="color" id="hc-roof-color" /></div>
+      <div class="field"><label>Trim Color</label><input type="color" id="hc-trim-color" /></div>
+      <div class="field"><label>Interior Walls</label><input type="color" id="hc-wall-color" /></div>
+    </div>
+    <div class="form-grid">
+      <div class="field"><label>Floor Style</label>
+        <select id="hc-floor">
+          <option value="warm_oak">Warm Oak</option>
+          <option value="dark_walnut">Dark Walnut</option>
+          <option value="frosted_pine">Frosted Pine</option>
+          <option value="festive_checker">Festive Checker</option>
+        </select>
+      </div>
+      <div class="field"><label>Fireplace</label>
+        <select id="hc-fireplace">
+          <option value="brick">Classic Brick</option>
+          <option value="stone">Alpine Stone</option>
+          <option value="gold_marble">Gold Marble</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-grid">
+      <div class="field"><label>Tree Theme</label>
+        <select id="hc-tree-theme">
+          <option value="classic_red_gold">Classic Red &amp; Gold</option>
+          <option value="winter_ice">Winter Ice Blue</option>
+          <option value="rainbow_joy">Rainbow Holiday Joy</option>
+          <option value="royal_gold">Royal Gold</option>
+        </select>
+      </div>
+      <div class="field"><label>Tree Topper</label>
+        <select id="hc-star">
+          <option value="gold_star">Golden Star</option>
+          <option value="angel_crystal">Crystal Angel</option>
+          <option value="snowflake">Ice Snowflake</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-grid">
+      <div class="field"><label>Fairy Lights Color</label><input type="color" id="hc-lights-color" /></div>
+      <div class="field"><label>Tree Skirt Color</label><input type="color" id="hc-skirt-color" /></div>
+    </div>
+    <div class="field"><label>Ornament Density</label>
+      <select id="hc-density">
+        <option value="minimal">Minimalist</option>
+        <option value="classic">Classic</option>
+        <option value="lush">Lush &amp; Festive</option>
+      </select>
+    </div>
+
+    <div style="font-size:10.5px;font-weight:700;color:var(--gold);letter-spacing:0.7px;text-transform:uppercase;margin:10px 0 6px;">Decorations</div>
+    <label class="toggle-row"><span>🎀 Fireplace Wreath</span><input type="checkbox" id="hc-dec-wreath" /></label>
+    <label class="toggle-row"><span>🌿 Mantle Garland</span><input type="checkbox" id="hc-dec-garland" /></label>
+    <label class="toggle-row"><span>🧦 Hanging Stockings</span><input type="checkbox" id="hc-dec-stockings" /></label>
+    <label class="toggle-row"><span>🧶 Circular Festive Rug</span><input type="checkbox" id="hc-dec-rug" /></label>
+    <label class="toggle-row"><span>✨ Ceiling Fairy Lights</span><input type="checkbox" id="hc-dec-fairy" /></label>
+    <label class="toggle-row"><span>⛄ Yard Snowman</span><input type="checkbox" id="hc-dec-snowman" /></label>
+    <label class="toggle-row"><span>🍬 Window Candy Canes</span><input type="checkbox" id="hc-dec-candy" /></label>
+
+    <div class="ok-msg" id="hc-status"></div>
+    <button class="btn btn-gold" style="width:100%;margin-top:8px;" id="btn-save-house">💾 Save House Customizations</button>
+  </div>
+</aside>
+
+<!-- PLAYER AUTH MODAL -->
+<div class="modal-backdrop" id="modal-auth">
+  <div class="modal-card narrow">
+    <div class="modal-hdr">
+      <div>
+        <div class="modal-title">🎅 Player Account</div>
+        <div class="modal-sub">Register or sign in to save your house &amp; send real gifts</div>
+      </div>
+      <button class="icon-close" data-close="modal-auth">✕</button>
+    </div>
+    <div id="auth-signed-in" style="display:none;">
+      <div class="note">Signed in as <b id="me-name"></b> (<span id="me-email"></span>)<br/>Sent: <b id="me-sent">0</b> &bull; Received: <b id="me-received">0</b></div>
+      <div class="btn-row">
+        <button class="btn btn-danger" id="btn-logout">Sign Out</button>
+        <button class="btn btn-gold" id="btn-auth-visit-house">🏠 Visit My House</button>
+      </div>
+    </div>
+    <div id="auth-forms">
+      <div class="tabs">
+        <button class="tab-btn active" data-auth-tab="login">Sign In</button>
+        <button class="tab-btn" data-auth-tab="register">Create Account</button>
+      </div>
+      <form id="auth-form">
+        <div class="field" id="auth-name-wrap" style="display:none;"><label>Your Name</label><input type="text" id="auth-name" placeholder="e.g., Clara Frost" maxlength="50" /></div>
+        <div class="field"><label>Email Address</label><input type="email" id="auth-email" placeholder="you@example.com" required /></div>
+        <div class="field"><label>Password (min 6 chars)</label><input type="password" id="auth-pass" placeholder="••••••" required /></div>
+        <div class="err-msg" id="auth-err"></div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-ghost" data-close="modal-auth">Cancel</button>
+          <button type="submit" class="btn btn-crimson" id="btn-auth-submit">Sign In</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- SEND / DISPATCH GIFT MODAL -->
+<div class="modal-backdrop" id="modal-dispatch">
+  <div class="modal-card narrow">
+    <div class="modal-hdr">
+      <div>
+        <div class="modal-title">🛷 Dispatch Gift</div>
+        <div class="modal-sub" id="disp-gift-summary">Deliver straight under the recipient's tree</div>
+      </div>
+      <button class="icon-close" data-close="modal-dispatch">✕</button>
+    </div>
+    <div id="disp-auth-gate" class="note" style="display:none;">
+      Only registered players can send gifts. Please sign in or create an account first.
+      <div style="margin-top:8px;"><button class="btn btn-gold btn-sm" id="btn-disp-login">Sign In / Register</button></div>
+    </div>
+    <form id="disp-form">
+      <div class="field"><label>Pick Registered Player (Optional)</label><select id="disp-player-select"><option value="">-- Choose a registered recipient --</option></select></div>
+      <div class="field"><label>Recipient Registered Email *</label><input type="email" id="disp-email" placeholder="friend@example.com" required /></div>
+      <div id="disp-lookup-status" style="font-size:12px;min-height:18px;margin:-4px 0 8px;"></div>
+      <div class="field"><label>Wrapping Paper Style</label>
+        <select id="disp-paper">
+          <option value="0">Crimson Candy Stripes</option>
+          <option value="1">Emerald Starlight Polka</option>
+          <option value="2">Sapphire Storybook Diamonds</option>
+          <option value="3">Royal Plum Gold Stripes</option>
+          <option value="4">Golden Sparkle Foil</option>
+        </select>
+      </div>
+      <div class="field"><label>Personal Christmas Note</label><textarea id="disp-note" maxlength="500" placeholder="Write a warm holiday message...">Ho ho ho! Merry Christmas — I picked this special gift just for you!</textarea></div>
+      <div class="err-msg" id="disp-err"></div>
+      <div class="btn-row">
+        <button type="button" class="btn btn-ghost" data-close="modal-dispatch">Cancel</button>
+        <button type="submit" class="btn btn-crimson" id="btn-disp-submit">🛷 Send to Their Tree</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- OPEN RECEIVED GIFT & 3D CONTENT REVEAL MODAL -->
+<div class="modal-backdrop" id="modal-unwrap">
+  <div class="modal-card narrow">
+    <div class="modal-hdr">
+      <div>
+        <div class="modal-title" id="unwrap-title">🎁 Christmas Present</div>
+        <div class="modal-sub" id="unwrap-sub">From Santa's Workshop</div>
+      </div>
+      <button class="icon-close" data-close="modal-unwrap">✕</button>
+    </div>
+    <div id="unwrap-canvas-wrap"></div>
+    <div class="note" id="unwrap-note-box"></div>
+    <div id="unwrap-desc" style="font-size:12.5px;color:var(--muted);margin-bottom:8px;"></div>
+    <div class="btn-row">
+      <button class="btn btn-ghost" data-close="modal-unwrap">Close</button>
+      <button class="btn btn-gold" id="btn-confirm-unwrap">✨ Unwrap Present!</button>
+    </div>
+  </div>
+</div>
+
+<!-- RECEIVED & SENT GIFTS HISTORY MODAL -->
+<div class="modal-backdrop" id="modal-history">
+  <div class="modal-card">
+    <div class="modal-hdr">
+      <div>
+        <div class="modal-title">🎁 My Gifts &amp; Delivery History</div>
+        <div class="modal-sub">Every gift sent and received is saved permanently</div>
+      </div>
+      <button class="icon-close" data-close="modal-history">✕</button>
+    </div>
+    <div class="tabs">
+      <button class="tab-btn active" data-hist-tab="received">📥 Received Under My Tree</button>
+      <button class="tab-btn" data-hist-tab="sent">📤 Sent Gifts</button>
+    </div>
+    <div class="tab-pane active" id="hist-received"><div class="list-box" id="hist-received-list"></div></div>
+    <div class="tab-pane" id="hist-sent"><div class="list-box" id="hist-sent-list"></div></div>
+  </div>
+</div>
+
+<!-- NOTIFICATIONS MODAL -->
+<div class="modal-backdrop" id="modal-notifs">
+  <div class="modal-card narrow">
+    <div class="modal-hdr">
+      <div><div class="modal-title">🔔 Notifications</div><div class="modal-sub">Gift arrivals &amp; holiday updates</div></div>
+      <button class="icon-close" data-close="modal-notifs">✕</button>
+    </div>
+    <div class="list-box" id="notifs-list"></div>
+    <div class="btn-row">
+      <button class="btn btn-ghost btn-sm" id="btn-mark-all-read">Mark All Read</button>
+      <button class="btn btn-gold btn-sm" data-close="modal-notifs">Done</button>
+    </div>
+  </div>
+</div>
+
+<div id="fade-veil"></div>
+<div id="toast"></div>
+
+<script type="module" src="/js/game.js"></script>
+</body>
+</html>

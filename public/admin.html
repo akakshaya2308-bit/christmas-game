@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Dashboard — Christmas Gift World</title>
+  <link rel="stylesheet" href="/css/main.css" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "/vendor/three/build/three.module.js",
+      "three/addons/": "/vendor/three/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body class="scrollable">
+
+<!-- SEPARATE ADMIN LOGIN PAGE -->
+<div id="admin-login-screen" class="admin-login-screen">
+  <div class="hero-card" style="max-width:440px;">
+    <div style="font-size:34px;margin-bottom:4px;">🛡️🎄</div>
+    <h2 style="font-size:28px;">Workshop Admin Portal</h2>
+    <p style="margin-bottom:18px;font-size:13px;">Secure, separate administrator login for managing 3D gift models, keywords, warehouse placement, and deliveries.</p>
+    <form id="admin-login-form" style="text-align:left;">
+      <div class="field"><label>Admin Email</label><input type="email" id="adm-email" placeholder="admin@northpole.workshop" required autocomplete="username" /></div>
+      <div class="field"><label>Admin Password</label><input type="password" id="adm-password" placeholder="••••••••" required autocomplete="current-password" /></div>
+      <div class="err-msg" id="adm-login-err"></div>
+      <button type="submit" class="btn btn-gold btn-lg" style="width:100%;margin-top:8px;">Sign In as Admin</button>
+    </form>
+    <div style="margin-top:16px;"><a href="/" class="btn btn-ghost btn-sm">← Back to Christmas Gift World</a></div>
+  </div>
+</div>
+
+<!-- ADMIN DASHBOARD SHELL -->
+<div id="admin-app" class="admin-shell" style="display:none;">
+  <aside class="admin-sidebar">
+    <div class="admin-brand">
+      <h1>🛠️ Admin Console</h1>
+      <div id="adm-whoami">Head Workshop Admin</div>
+    </div>
+    <button class="admin-nav-btn active" data-section="sec-overview">📊 Overview</button>
+    <button class="admin-nav-btn" data-section="sec-gifts">🎁 3D Gift Manager</button>
+    <button class="admin-nav-btn" data-section="sec-placement">📍 Warehouse Placement</button>
+    <button class="admin-nav-btn" data-section="sec-deliveries">📬 Delivery Records</button>
+    <button class="admin-nav-btn" data-section="sec-users">👥 Players & Houses</button>
+    <button class="admin-nav-btn" data-section="sec-settings">⚙️ Settings</button>
+    <div style="flex:1;"></div>
+    <a href="/" class="btn btn-emerald btn-sm" style="margin-bottom:6px;">🎮 Launch 3D Game</a>
+    <button class="btn btn-ghost btn-sm" id="adm-logout-btn">Sign Out</button>
+  </aside>
+
+  <main class="admin-main">
+    <!-- OVERVIEW -->
+    <section class="admin-section active" id="sec-overview">
+      <div class="admin-hdr">
+        <h2>Workshop Overview</h2>
+        <button class="btn btn-gold btn-sm" id="adm-refresh-all">↻ Refresh Data</button>
+      </div>
+      <div class="stat-grid">
+        <div class="stat-card"><div class="val" id="stat-users">0</div><div class="lbl">Registered Players</div></div>
+        <div class="stat-card"><div class="val" id="stat-gifts">0</div><div class="lbl">Total 3D Gifts</div></div>
+        <div class="stat-card"><div class="val" id="stat-active">0</div><div class="lbl">Active In Warehouse</div></div>
+        <div class="stat-card"><div class="val" id="stat-models">0</div><div class="lbl">Uploaded GLB/GLTF</div></div>
+        <div class="stat-card"><div class="val" id="stat-deliveries">0</div><div class="lbl">Gifts Delivered</div></div>
+        <div class="stat-card"><div class="val" id="stat-opened">0</div><div class="lbl">Gifts Opened</div></div>
+      </div>
+      <div class="card">
+        <h3>Quick Actions</h3>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button class="btn btn-gold" data-jump="sec-gifts">➕ Upload / Add New 3D Gift</button>
+          <button class="btn btn-ghost" data-jump="sec-placement">📍 Edit 3D Warehouse Placement</button>
+          <button class="btn btn-ghost" data-jump="sec-deliveries">📬 Inspect Sent Deliveries</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Recent Deliveries</h3>
+        <div class="table-wrap" id="overview-recent-deliveries"></div>
+      </div>
+    </section>
+
+    <!-- 3D GIFT MANAGER -->
+    <section class="admin-section" id="sec-gifts">
+      <div class="admin-hdr">
+        <h2>3D Gift Management</h2>
+        <button class="btn btn-ghost btn-sm" id="btn-new-gift-form">+ New Gift</button>
+      </div>
+
+      <div class="split-editor">
+        <!-- Form Card -->
+        <div class="card">
+          <h3 id="gift-form-title">Add New 3D Gift</h3>
+          <input type="hidden" id="gf-id" />
+          <input type="hidden" id="gf-model-url" />
+          <input type="hidden" id="gf-original-filename" />
+
+          <div class="dropzone" id="gf-dropzone">
+            <strong>📦 Upload Custom 3D Model (.GLB / .GLTF)</strong>
+            <span id="gf-upload-status">Drag &amp; drop a self-contained .glb or .gltf file (max 25 MB), or click to browse</span>
+            <input type="file" id="gf-file" accept=".glb,.gltf" hidden />
+          </div>
+
+          <div class="form-grid">
+            <div class="field"><label>Model Source</label>
+              <select id="gf-model-type">
+                <option value="preset">Built-In 3D Cartoon Preset</option>
+                <option value="box">Classic Gift Box</option>
+                <option value="uploaded">Uploaded .GLB / .GLTF Model</option>
+              </select>
+            </div>
+            <div class="field" id="gf-preset-wrap"><label>Preset 3D Toy</label>
+              <select id="gf-preset"></select>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="field"><label>Gift Name *</label><input type="text" id="gf-name" placeholder="e.g., Golden Sleigh Bell" maxlength="60" /></div>
+            <div class="field"><label>Category</label>
+              <select id="gf-category">
+                <option value="toy">Toy</option>
+                <option value="plush">Plush</option>
+                <option value="vehicle">Vehicle</option>
+                <option value="tech">Tech / Robot</option>
+                <option value="keepsake">Keepsake</option>
+                <option value="music">Music</option>
+                <option value="treat">Treat</option>
+                <option value="decor">Decor</option>
+                <option value="classic">Classic Box</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field"><label>Description</label><textarea id="gf-desc" placeholder="Describe this 3D gift for Santa and players..." maxlength="400"></textarea></div>
+          <div class="field"><label>Searchable Keywords (comma-separated)</label><input type="text" id="gf-keywords" placeholder="e.g., bear, plush, teddy, soft, brown, kids" maxlength="240" /></div>
+
+          <div class="form-grid-3">
+            <div class="field"><label>Wrap Shape Fit</label>
+              <select id="gf-shape">
+                <option value="auto">Auto-Detect</option>
+                <option value="box">Snug Box</option>
+                <option value="cylinder">Cylinder</option>
+                <option value="sphere">Sphere</option>
+              </select>
+            </div>
+            <div class="field"><label>Wrap Mode</label>
+              <select id="gf-wrap-mode">
+                <option value="fitted">Opaque Fitted Wrap</option>
+                <option value="ribboned">Translucent Foil</option>
+              </select>
+            </div>
+            <div class="field"><label>Default Paper</label>
+              <select id="gf-paper">
+                <option value="-1">Auto Pick</option>
+                <option value="0">Crimson Candy</option>
+                <option value="1">Emerald Starlight</option>
+                <option value="2">Sapphire Diamonds</option>
+                <option value="3">Royal Plum Gold</option>
+                <option value="4">Golden Sparkle</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-grid-3">
+            <div class="field"><label>Scale: <span id="gf-scale-val">1.0x</span></label><input type="range" id="gf-scale" min="0.4" max="2.2" step="0.05" value="1.0" /></div>
+            <div class="field"><label>Warehouse Area</label>
+              <select id="gf-area">
+                <option value="warehouse">Main Gift Warehouse</option>
+                <option value="wrapping">Wrapping Area</option>
+                <option value="dispatch">Dispatch Area</option>
+              </select>
+            </div>
+            <div class="field"><label>Active in Game</label>
+              <select id="gf-active">
+                <option value="true">Active (Visible)</option>
+                <option value="false">Hidden (Draft)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="err-msg" id="gf-err"></div>
+          <div class="ok-msg" id="gf-ok"></div>
+          <div class="btn-row">
+            <button class="btn btn-ghost" id="btn-gf-reset">Reset</button>
+            <button class="btn btn-gold" id="btn-gf-save">💾 Save Gift to Warehouse</button>
+          </div>
+        </div>
+
+        <!-- Live 3D Model Preview Card -->
+        <div class="card">
+          <h3>Live 3D Gift Preview</h3>
+          <div class="preview-box" id="gift-preview-box">
+            <div class="preview-overlay">
+              <button class="btn btn-gold btn-sm" id="prev-toggle-wrap">🎁 Show Wrapped</button>
+              <button class="btn btn-ghost btn-sm" id="prev-reset-cam">Reset View</button>
+            </div>
+          </div>
+          <div style="font-size:11.5px;color:var(--muted);margin-top:8px;">
+            Drag to orbit • Scroll to zoom • Preview updates live as you upload a .glb/.gltf, switch presets, change scale, or toggle wrapping paper.
+          </div>
+        </div>
+      </div>
+
+      <!-- Existing Gifts Table -->
+      <div class="card">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;flex-wrap:wrap;">
+          <h3 style="margin:0;">Warehouse Gifts Catalog (<span id="adm-gift-count">0</span>)</h3>
+          <input type="text" id="adm-gift-filter" placeholder="Filter by name or keyword..." style="padding:7px 11px;border-radius:9px;border:1px solid var(--border-gold);background:#06171a;color:#fff;font-size:12.5px;width:240px;" />
+        </div>
+        <div class="table-wrap" id="adm-gifts-table"></div>
+      </div>
+    </section>
+
+    <!-- 3D WAREHOUSE PLACEMENT EDITOR -->
+    <section class="admin-section" id="sec-placement">
+      <div class="admin-hdr">
+        <h2>3D Warehouse Placement Editor</h2>
+        <span class="badge green">Click Floor to Position Selected Gift</span>
+      </div>
+      <div class="split-editor">
+        <div class="card">
+          <h3>Interactive 3D Warehouse Map</h3>
+          <div class="preview-box tall" id="placement-preview-box">
+            <div class="preview-overlay">
+              <button class="btn btn-gold btn-sm" data-cam-area="overview">Overview</button>
+              <button class="btn btn-ghost btn-sm" data-cam-area="warehouse">Main Warehouse</button>
+              <button class="btn btn-ghost btn-sm" data-cam-area="wrapping">Wrapping Area</button>
+              <button class="btn btn-ghost btn-sm" data-cam-area="dispatch">Dispatch Area</button>
+            </div>
+          </div>
+          <div style="font-size:11.5px;color:var(--muted);margin-top:8px;">
+            Left-click on any floor area to move the selected gift there • Right-drag / Alt-drag to rotate • Scroll to zoom.
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Placement Controls</h3>
+          <div class="field"><label>Select Gift to Position</label><select id="pl-gift-select"></select></div>
+          <div class="field"><label>Warehouse Area</label>
+            <select id="pl-area">
+              <option value="warehouse">Main Gift Warehouse (X: -15..15, Z: -15..15)</option>
+              <option value="wrapping">Wrapping Area (X: 22..56, Z: -15..15)</option>
+              <option value="dispatch">Dispatch Area (X: -15..15, Z: 22..56)</option>
+            </select>
+          </div>
+          <div class="form-grid">
+            <div class="field"><label>X Coord: <span id="pl-x-val">0</span></label><input type="number" step="0.2" id="pl-x" /></div>
+            <div class="field"><label>Y Height: <span id="pl-y-val">0.9</span></label><input type="number" step="0.1" min="0" max="5" id="pl-y" /></div>
+            <div class="field"><label>Z Coord: <span id="pl-z-val">6</span></label><input type="number" step="0.2" id="pl-z" /></div>
+            <div class="field"><label>Rotation Y (rad)</label><input type="number" step="0.1" id="pl-rot" /></div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+            <button class="btn btn-ghost btn-sm" data-snap="pedestal">Floor / Pedestal (0.9m)</button>
+            <button class="btn btn-ghost btn-sm" data-snap="floor">Ground Level (0.45m)</button>
+            <button class="btn btn-ghost btn-sm" data-snap="table">Wrap Table Top (1.12m)</button>
+          </div>
+          <div class="ok-msg" id="pl-ok"></div>
+          <div class="err-msg" id="pl-err"></div>
+          <div class="btn-row">
+            <button class="btn btn-gold" id="btn-pl-save">📍 Save Placement Coordinates</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- DELIVERIES -->
+    <section class="admin-section" id="sec-deliveries">
+      <div class="admin-hdr"><h2>Delivery Records &amp; Audit Ledger</h2></div>
+      <div class="card"><div class="table-wrap" id="adm-deliveries-table"></div></div>
+    </section>
+
+    <!-- USERS -->
+    <section class="admin-section" id="sec-users">
+      <div class="admin-hdr"><h2>Registered Players &amp; Personal Houses</h2></div>
+      <div class="card"><div class="table-wrap" id="adm-users-table"></div></div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="admin-section" id="sec-settings">
+      <div class="admin-hdr"><h2>Workshop Integration Settings</h2></div>
+      <div class="card" style="max-width:600px;">
+        <h3>Outbound Email Webhook (Optional)</h3>
+        <div class="note">Every gift delivery is stored permanently in SQLite and delivered directly beneath the recipient's in-game Christmas tree with real notifications. Optionally add a webhook URL (e.g. Formspree / custom mail API) to trigger outbound emails too.</div>
+        <div class="field"><label>Webhook URL</label><input type="url" id="adm-webhook" placeholder="https://example.com/api/mail-webhook" /></div>
+        <div class="ok-msg" id="adm-settings-ok"></div>
+        <div class="btn-row"><button class="btn btn-gold" id="btn-adm-save-settings">Save Settings</button></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div id="toast"></div>
+<script type="module" src="/js/admin.js"></script>
+</body>
+</html>

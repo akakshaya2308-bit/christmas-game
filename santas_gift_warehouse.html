@@ -1,0 +1,2611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Santa's Magical Gift Warehouse</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; width:100%; height:100%; overflow:hidden; background:#07131a; font-family: Georgia, 'Times New Roman', serif; }
+  canvas { display:block; }
+  #hud { position:fixed; inset:0; pointer-events:none; color:#fff; }
+  .topbar { position:absolute; top:18px; left:20px; padding:12px 16px; background:linear-gradient(135deg,rgba(5,22,25,.82),rgba(20,44,39,.55)); border:1px solid rgba(226,190,112,.38); border-radius:10px; box-shadow:0 8px 30px #0008; }
+  .title { font-size:18px; letter-spacing:1.8px; color:#f3d99c; text-transform:uppercase; }
+  .subtitle { margin-top:4px; font:11px Arial,sans-serif; letter-spacing:1.2px; color:#c5d6d0; }
+  #room { position:absolute; top:20px; right:20px; padding:10px 14px; background:#071b1bd9; border:1px solid #d7b66b66; border-radius:8px; font:12px Arial,sans-serif; letter-spacing:1px; color:#f3d99c; text-align:right; }
+  #counters { position:absolute; top:64px; right:20px; display:flex; flex-direction:column; align-items:flex-end; gap:6px; }
+  .counter-row { display:flex; gap:8px; }
+  .counter-card { min-width:86px; padding:8px 11px; background:linear-gradient(145deg,rgba(7,27,27,.86),rgba(13,38,34,.78)); border:1px solid rgba(215,182,107,.42); border-radius:8px; text-align:center; box-shadow:0 6px 20px #0006; transition:transform .18s ease, border-color .2s ease; }
+  .counter-card.pop { animation:counterPop .35s ease; border-color:#f6d98c; }
+  .counter-card.active { border-color:#f3d99c; box-shadow:0 0 14px rgba(243,217,156,.28); }
+  .counter-val { font:bold 19px/1.1 Georgia, serif; color:#f7e2a8; }
+  .counter-lbl { margin-top:3px; font:9.5px/1 Arial,sans-serif; letter-spacing:1.1px; color:#b9cec5; text-transform:uppercase; }
+  #carry-status { padding:5px 10px; border-radius:6px; background:rgba(7,27,27,.8); border:1px solid rgba(215,182,107,.32); font:10.5px Arial,sans-serif; letter-spacing:.6px; color:#d8e6de; }
+  #carry-status.wrap-next { border-color:rgba(245,197,94,.7); color:#ffe4a1; }
+  #carry-status.dispatch-next { border-color:rgba(126,227,168,.7); color:#bff5d4; }
+  @keyframes counterPop { 0%{transform:scale(1);} 45%{transform:scale(1.16);} 100%{transform:scale(1);} }
+  #crosshair { position:absolute; left:50%; top:50%; width:7px; height:7px; border:1px solid #fff; border-radius:50%; transform:translate(-50%,-50%); opacity:.85; transition:transform .12s ease, border-color .12s ease, background .12s ease; }
+  #crosshair.target { transform:translate(-50%,-50%) scale(1.45); border-color:#f6d88b; background:rgba(246,216,139,.25); }
+  #prompt { position:absolute; left:50%; bottom:115px; transform:translateX(-50%); padding:10px 16px; border-radius:8px; background:#071b1be8; border:1px solid #d9bd7a88; color:#f6e7c2; font:13px Arial,sans-serif; display:none; white-space:nowrap; box-shadow:0 6px 22px #0007; }
+  #prompt.action { border-color:#f5d57e; background:rgba(20,52,40,.92); color:#fff1c4; }
+  #help { position:absolute; bottom:18px; left:20px; padding:12px 15px; border-radius:9px; background:#061718cc; border:1px solid #c9aa6555; color:#d8e4dd; font:11px/1.7 Arial,sans-serif; }
+  #help b { color:#f3d99c; }
+  #center { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:radial-gradient(ellipse at center,rgba(8,24,28,.48),rgba(3,11,16,.9)); pointer-events:auto; }
+  .panel { width:min(520px,calc(100vw - 34px)); padding:30px 30px 25px; text-align:center; border:1px solid #d9b66e88; border-radius:16px; background:linear-gradient(145deg,#102c2bF2,#071619F5); box-shadow:0 25px 90px #000b; }
+  .snow { font-size:30px; margin-bottom:8px; }
+  h1 { margin:0; color:#f1d69a; font-size:clamp(27px,5vw,42px); font-weight:normal; line-height:1.1; }
+  .desc { color:#d1ded6; font:14px/1.6 Arial,sans-serif; margin:15px auto 20px; max-width:410px; }
+  button { cursor:pointer; border:0; border-radius:7px; padding:13px 23px; background:linear-gradient(135deg,#c79b4f,#f0d394); color:#17251e; font:bold 12px Arial,sans-serif; letter-spacing:1.3px; box-shadow:0 5px 20px #0007; }
+  button:hover { filter:brightness(1.1); transform:translateY(-1px); }
+  .fine { margin-top:14px; color:#9fb7aa; font:10px Arial,sans-serif; }
+  #toast { position:absolute; left:50%; top:18%; transform:translateX(-50%); padding:11px 19px; border-radius:12px; background:linear-gradient(145deg,#103834f5,#08211ff5); border:2px solid #f2c96b; color:#fff0c7; font:bold 13px Arial,sans-serif; opacity:0; transition:opacity .25s; box-shadow:0 10px 28px #0009; z-index:40; max-width:min(90vw,520px); text-align:center; }
+
+  /* HUD Quick Action Pills (top-left under title) */
+  #hud-actions { position:absolute; top:94px; left:20px; display:flex; gap:7px; flex-wrap:wrap; pointer-events:auto; z-index:10; }
+  .pill-btn { padding:7px 12px; border-radius:999px; border:1.5px solid rgba(242,201,107,.55); background:linear-gradient(145deg,rgba(12,44,41,.9),rgba(7,25,26,.88)); color:#ffe9b5; font:bold 11px Arial,sans-serif; letter-spacing:.7px; cursor:pointer; box-shadow:0 5px 16px #0007; transition:transform .12s, filter .12s, border-color .15s; text-transform:none; }
+  .pill-btn:hover { transform:translateY(-1px); filter:brightness(1.14); border-color:#ffe08a; }
+  .pill-btn.logged-in { border-color:#7be6ad; color:#d4ffe6; }
+  .pill-btn.music-on { border-color:#ffdc75; }
+  .pill-btn.admin-btn { background:linear-gradient(145deg,rgba(138,28,38,.92),rgba(86,16,24,.9)); border-color:#f6c866; color:#fff3cf; }
+
+  /* Shared Cartoon Storybook Modal Overlay */
+  .modal-backdrop { position:fixed; inset:0; display:none; align-items:center; justify-content:center; background:radial-gradient(ellipse at center,rgba(12,30,38,.62),rgba(3,10,16,.88)); backdrop-filter:blur(4px); pointer-events:auto; z-index:50; padding:16px; }
+  .modal-backdrop.open { display:flex; }
+  .modal-card { width:min(760px,100%); max-height:90vh; overflow-y:auto; border:2.5px solid #e6be64; border-radius:20px; background:linear-gradient(155deg,#133834f8,#081c20fa); box-shadow:0 28px 90px #000c, inset 0 1px 0 rgba(255,244,210,.25); color:#f3f7f2; padding:22px 24px 20px; font-family:Arial,sans-serif; }
+  .modal-card.narrow { width:min(460px,100%); }
+  .modal-hdr { display:flex; align-items:center; justify-content:space-between; gap:12px; border-bottom:1.5px solid rgba(230,190,100,.28); padding-bottom:12px; margin-bottom:14px; }
+  .modal-title { font:bold 22px Georgia,serif; color:#ffe5a1; letter-spacing:.5px; }
+  .modal-sub { font:11.5px Arial,sans-serif; color:#b8d1c8; margin-top:3px; }
+  .icon-close { width:34px; height:34px; border-radius:50%; padding:0; display:grid; place-items:center; background:rgba(255,255,255,.08); border:1.5px solid rgba(230,190,100,.4); color:#ffe6a6; font:bold 16px Arial,sans-serif; box-shadow:none; }
+  .icon-close:hover { background:rgba(214,48,60,.45); }
+
+  /* Tabs */
+  .tabs { display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap; }
+  .tab-btn { padding:8px 14px; border-radius:10px; border:1.5px solid rgba(230,190,100,.32); background:rgba(255,255,255,.05); color:#c8ddd4; font:bold 11.5px Arial,sans-serif; letter-spacing:.4px; box-shadow:none; }
+  .tab-btn.active { background:linear-gradient(135deg,#c9943f,#f5d78c); color:#16261f; border-color:#ffe7a8; }
+  .tab-pane { display:none; }
+  .tab-pane.active { display:block; }
+
+  /* Forms & Preset Grid */
+  .form-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  @media (max-width:600px){ .form-grid { grid-template-columns:1fr; } }
+  .field { display:flex; flex-direction:column; gap:5px; margin-bottom:10px; }
+  .field label { font:bold 11px Arial,sans-serif; letter-spacing:.7px; color:#ebd291; text-transform:uppercase; }
+  .field input, .field select, .field textarea { width:100%; padding:9px 11px; border-radius:9px; border:1.5px solid rgba(230,190,100,.35); background:#081c1f; color:#f7f5ee; font:13px Arial,sans-serif; outline:none; }
+  .field input:focus, .field select:focus, .field textarea:focus { border-color:#ffd76e; box-shadow:0 0 0 2px rgba(255,215,110,.2); }
+  .field textarea { resize:vertical; min-height:68px; }
+  .dropzone { border:2px dashed rgba(242,201,107,.55); border-radius:13px; padding:14px; text-align:center; background:rgba(255,220,120,.05); cursor:pointer; transition:border-color .15s, background .15s; margin-bottom:12px; }
+  .dropzone:hover, .dropzone.drag { border-color:#ffe280; background:rgba(255,220,120,.13); }
+  .dropzone strong { color:#ffe49b; font-size:13px; display:block; }
+  .dropzone span { color:#b8d1c8; font-size:11px; }
+  .preset-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:12px; }
+  @media (max-width:560px){ .preset-grid { grid-template-columns:repeat(2,1fr); } }
+  .preset-btn { padding:10px 8px; border-radius:12px; border:1.5px solid rgba(230,190,100,.34); background:rgba(255,255,255,.06); color:#f2efe6; font:bold 11.5px Arial,sans-serif; box-shadow:none; display:flex; flex-direction:column; align-items:center; gap:4px; }
+  .preset-btn:hover { border-color:#ffe082; background:rgba(255,216,105,.16); }
+  .preset-btn .emoji { font-size:22px; line-height:1.1; }
+  .btn-row { display:flex; gap:9px; flex-wrap:wrap; align-items:center; justify-content:flex-end; margin-top:12px; }
+  .btn-primary { background:linear-gradient(135deg,#c9943f,#f7d98e); color:#16241d; border:0; border-radius:10px; padding:10px 18px; font:bold 12px Arial,sans-serif; letter-spacing:.8px; cursor:pointer; }
+  .btn-santa { background:linear-gradient(135deg,#b91d2b,#e43f4d); color:#fff7e6; border:1.5px solid #f7cf75; border-radius:10px; padding:10px 18px; font:bold 12px Arial,sans-serif; letter-spacing:.8px; cursor:pointer; }
+  .btn-ghost { background:rgba(255,255,255,.08); color:#e4ebe6; border:1.5px solid rgba(230,190,100,.35); border-radius:10px; padding:9px 14px; font:bold 11.5px Arial,sans-serif; cursor:pointer; box-shadow:none; }
+  .btn-sm { padding:5px 9px; font-size:10.5px; border-radius:7px; }
+  .info-note { font:11.5px/1.45 Arial,sans-serif; color:#b8d1c8; background:rgba(255,255,255,.05); border-left:3px solid #f2c96b; padding:8px 11px; border-radius:6px; margin-bottom:12px; }
+  .list-box { max-height:210px; overflow-y:auto; display:flex; flex-direction:column; gap:7px; }
+  .list-item { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:9px 11px; border-radius:10px; background:rgba(0,0,0,.25); border:1px solid rgba(230,190,100,.22); font-size:12px; }
+  .list-item .meta { color:#b2cbc2; font-size:11px; margin-top:2px; }
+  .badge { display:inline-block; padding:2px 7px; border-radius:999px; font-size:10px; font-weight:bold; background:rgba(242,201,107,.2); color:#ffe49c; margin-left:5px; }
+  .badge.green { background:rgba(107,242,168,.18); color:#9fffcb; }
+  .range-row { display:flex; align-items:center; gap:10px; }
+  .range-row input[type=range] { flex:1; accent-color:#f2c96b; padding:0; border:0; background:transparent; }
+  .err-msg { color:#ff969e; font:bold 11.5px Arial,sans-serif; margin-top:4px; min-height:15px; }
+  .center-actions { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:12px; }
+</style>
+</head>
+<body>
+<div id="hud">
+  <div class="topbar"><div class="title">Santa's Gift Warehouse</div><div class="subtitle">SANTA'S FIRST-PERSON WORKSHOP • NORTH POLE • EST. 1842</div></div>
+  <div id="hud-actions">
+    <button class="pill-btn admin-btn" id="btn-admin">🛠 Admin Panel</button>
+    <button class="pill-btn" id="btn-account">👤 Sign In</button>
+    <button class="pill-btn" id="btn-village">🏘 Village</button>
+    <button class="pill-btn" id="btn-my-house" style="display:none;border-color:#7be6ad;color:#d4ffe6;">🏠 My House</button>
+    <button class="pill-btn" id="btn-workshop" style="display:none;">🏭 Workshop</button>
+    <button class="pill-btn music-on" id="btn-music">♪ Music: ON</button>
+  </div>
+  <div id="sleigh-banner" style="position:absolute;left:50%;bottom:34px;transform:translateX(-50%);display:none;align-items:center;gap:14px;padding:12px 18px;border-radius:14px;background:linear-gradient(145deg,rgba(128,22,34,.92),rgba(58,12,20,.92));border:2px solid #f7cf6c;box-shadow:0 12px 34px #000a;pointer-events:auto;z-index:35;color:#fff2cc;font:bold 13px Arial,sans-serif;">
+    <span id="sleigh-banner-text">🛷 Santa's Sleigh is flying to deliver your gift!</span>
+    <button class="btn-ghost btn-sm" id="btn-skip-flight">Skip</button>
+  </div>
+  <div id="room">MAIN GIFT HALL</div>
+  <div id="counters">
+    <div class="counter-row">
+      <div class="counter-card" id="card-carried"><div class="counter-val" id="count-carried">0</div><div class="counter-lbl">Carried</div></div>
+      <div class="counter-card" id="card-packed"><div class="counter-val" id="count-packed">0</div><div class="counter-lbl">Packed</div></div>
+      <div class="counter-card" id="card-dispatched"><div class="counter-val" id="count-dispatched">0</div><div class="counter-lbl">Dispatched</div></div>
+    </div>
+    <div id="carry-status">Pick up a gift to begin</div>
+  </div>
+  <div id="crosshair"></div><div id="prompt"></div>
+  <div id="help"><b>W A S D</b> Move &nbsp; <b>MOUSE</b> Look around<br><b>SHIFT</b> Sprint &nbsp; <b>SPACE</b> Jump<br><b>E</b> Pick up / wrap / dispatch / inspect<br><b>Q</b> Drop gift &nbsp; <b>M</b> Music &nbsp; <b>TAB</b> Admin &nbsp; <b>ESC</b> Pause</div>
+  <div id="toast"></div>
+  <div id="center"><div class="panel"><div class="snow">❄ ✦ ❄</div><h1>Santa's Magical<br>Gift Warehouse</h1><div class="desc">Play as Santa Claus in a rich cartoon-styled North Pole workshop! Add custom 3D gift models in the Admin Panel, wrap them fitted to their exact shape, and email-dispatch unlimited gifts with your account.</div><button id="start">PLAY AS SANTA</button><div class="center-actions"><button class="btn-ghost" id="start-admin">🛠 Admin Panel</button><button class="btn-ghost" id="start-login">👤 Login / Sign Up</button></div><div class="fine">BEST EXPERIENCED FULL SCREEN • COPYRIGHT-FREE CHRISTMAS MUSIC INCLUDED</div></div></div>
+</div>
+
+<!-- ADMIN PANEL MODAL -->
+<div class="modal-backdrop" id="modal-admin">
+  <div class="modal-card">
+    <div class="modal-hdr">
+      <div><div class="modal-title">🛠 Santa's Workshop Admin Panel</div><div class="modal-sub">Add custom 3D gift models, manage shape-fitted wrapping, sent ledger &amp; festive music</div></div>
+      <button class="icon-close" data-close="modal-admin">✕</button>
+    </div>
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="tab-gifts">🎁 Add 3D Gift</button>
+      <button class="tab-btn" data-tab="tab-ledger">📧 Sent Ledger &amp; Email</button>
+      <button class="tab-btn" data-tab="tab-audio">♪ Music &amp; Style</button>
+    </div>
+
+    <!-- TAB 1: ADD 3D GIFT -->
+    <div class="tab-pane active" id="tab-gifts">
+      <div class="dropzone" id="glb-dropzone">
+        <strong>📦 Drop a .GLB / .GLTF 3D Gift Model Here (or Click to Browse)</strong>
+        <span>Santa will pick it up and wrap it snugly according to its exact 3D shape!</span>
+        <input type="file" id="glb-file" accept=".glb,.gltf" hidden />
+      </div>
+      <div class="form-grid">
+        <div class="field"><label>Gift Name</label><input type="text" id="admin-gift-name" placeholder="e.g., Golden Spaceship" maxlength="40" /></div>
+        <div class="field"><label>Wrap Fit Mode</label>
+          <select id="admin-wrap-mode">
+            <option value="fitted">Shape-Fitted Wrap (Snug Box / Cylinder / Sphere)</option>
+            <option value="ribboned">Translucent Foil Silhouette + Ribbons</option>
+          </select>
+        </div>
+        <div class="field"><label>Wrapping Paper Style</label>
+          <select id="admin-paper-style">
+            <option value="-1">Auto Pick Festive Paper</option>
+            <option value="0">Crimson Candy Stripes</option>
+            <option value="1">Emerald Starlight Polka</option>
+            <option value="2">Sapphire Storybook Diamonds</option>
+            <option value="3">Royal Plum Gold Stripes</option>
+            <option value="4">Golden Sparkle Foil</option>
+          </select>
+        </div>
+        <div class="field"><label>Model Scale: <span id="admin-scale-val">1.0x</span></label>
+          <div class="range-row"><input type="range" id="admin-gift-scale" min="0.5" max="1.9" step="0.1" value="1.0" /></div>
+        </div>
+      </div>
+      <div class="field"><label>Quick-Spawn Built-In 3D Cartoon Gift Shapes</label>
+        <div class="preset-grid">
+          <button class="preset-btn" data-preset="teddy"><span class="emoji">🧸</span>Teddy Bear</button>
+          <button class="preset-btn" data-preset="train"><span class="emoji">🚂</span>Toy Train</button>
+          <button class="preset-btn" data-preset="robot"><span class="emoji">🤖</span>Toy Robot</button>
+          <button class="preset-btn" data-preset="snowglobe"><span class="emoji">🔮</span>Snow Globe</button>
+          <button class="preset-btn" data-preset="star"><span class="emoji">⭐</span>Star Trophy</button>
+          <button class="preset-btn" data-preset="guitar"><span class="emoji">🎸</span>Mini Guitar</button>
+          <button class="preset-btn" data-preset="cake"><span class="emoji">🎂</span>Holiday Cake</button>
+          <button class="preset-btn" data-preset="rocket"><span class="emoji">🚀</span>Toy Rocket</button>
+        </div>
+      </div>
+      <div class="field"><label>Custom Gifts in Workshop (<span id="custom-gift-count">0</span>)</label>
+        <div class="list-box" id="custom-gift-list"><div class="info-note" style="margin:0;">No custom 3D gifts added yet. Upload a .glb/.gltf or click a cartoon shape above to spawn one right in front of Santa!</div></div>
+      </div>
+      <div class="btn-row">
+        <button class="btn-primary" data-close="modal-admin">Resume as Santa</button>
+      </div>
+    </div>
+
+    <!-- TAB 2: SENT LEDGER & EMAIL -->
+    <div class="tab-pane" id="tab-ledger">
+      <div class="info-note">Signed-in users can send <b>unlimited gifts</b>. Deliveries save locally in your browser ledger; you can open any gift in your mail app (<b>mailto:</b>), copy the receipt, export JSON, or optionally set a webhook URL below to forward real emails via your own endpoint (e.g. Formspree / EmailJS / API).</div>
+      <div class="field"><label>Optional Email Webhook URL (POST JSON on delivery)</label><input type="url" id="admin-webhook" placeholder="https://formspree.io/f/your-id (optional)" /></div>
+      <div class="field"><label>Sent Gifts Ledger (<span id="ledger-count">0</span>)</label>
+        <div class="list-box" id="ledger-list"></div>
+      </div>
+      <div class="btn-row">
+        <button class="btn-ghost" id="btn-export-ledger">⬇ Export JSON</button>
+        <button class="btn-ghost" id="btn-clear-ledger">Clear Ledger</button>
+        <button class="btn-primary" id="btn-save-webhook">Save Settings</button>
+      </div>
+    </div>
+
+    <!-- TAB 3: AUDIO & STYLE -->
+    <div class="tab-pane" id="tab-audio">
+      <div class="form-grid">
+        <div class="field"><label>Christmas Background Music (Public Domain)</label>
+          <select id="admin-track">
+            <option value="0">We Wish You a Merry Christmas (Music Box)</option>
+            <option value="1">Jingle Bells (Sleigh Celesta)</option>
+            <option value="2">Deck the Halls (Festive Harp)</option>
+          </select>
+        </div>
+        <div class="field"><label>Music Volume: <span id="admin-vol-val">55%</span></label>
+          <div class="range-row"><input type="range" id="admin-music-vol" min="0" max="100" step="5" value="55" /></div>
+        </div>
+        <div class="field"><label>Cartoon Visual Style</label>
+          <select id="admin-style-mode">
+            <option value="ultra">Ultra Cartoon Pop (Bold Outlines + Vibrant Toon)</option>
+            <option value="classic">Soft Storybook Cartoon</option>
+          </select>
+        </div>
+        <div class="field"><label>Playback Controls</label>
+          <div style="display:flex;gap:8px;margin-top:2px;">
+            <button class="btn-primary" id="admin-music-toggle">♪ Toggle Music</button>
+            <button class="btn-ghost" id="admin-sfx-toggle">🔔 SFX: ON</button>
+          </div>
+        </div>
+      </div>
+      <div class="info-note">All background carols are traditional <b>public-domain (copyright-free)</b> melodies synthesized live in your browser using the Web Audio API — no external downloads or copyrighted recordings.</div>
+    </div>
+  </div>
+</div>
+
+<!-- DELIVERY EMAIL MODAL (at Grand Dispatch) -->
+<div class="modal-backdrop" id="modal-delivery">
+  <div class="modal-card narrow">
+    <div class="modal-hdr">
+      <div><div class="modal-title">📬 Dispatch Wrapped Gift</div><div class="modal-sub" id="delivery-gift-info">Ready to send straight from the North Pole!</div></div>
+      <button class="icon-close" data-close="modal-delivery">✕</button>
+    </div>
+    <div id="delivery-auth-gate" class="info-note" style="display:none;">
+      Please <b>sign in or create a free account</b> so you can send unlimited gifts and track every delivery in your Santa Ledger.
+      <div style="margin-top:8px;"><button class="btn-primary btn-sm" id="delivery-open-login">👤 Sign In / Create Account</button></div>
+    </div>
+    <div id="delivery-form-wrap">
+      <div class="field"><label>Choose Registered Player House *</label>
+        <select id="del-user-select"><option value="">-- Select a registered game account --</option></select>
+      </div>
+      <div class="field"><label>Recipient Email ID *</label><input type="email" id="del-email" placeholder="buddy@northpole.com" required /></div>
+      <div class="field"><label>Recipient Name on Gift Tag</label><input type="text" id="del-name" placeholder="e.g., Buddy" maxlength="40" /></div>
+      <div class="field"><label>Personal Santa Message</label><textarea id="del-msg" placeholder="Ho ho ho! Merry Christmas from the North Pole!">Ho ho ho! Wishing you a magical Christmas filled with joy and sparkle!</textarea></div>
+      <label style="display:flex;align-items:center;gap:8px;font:12px Arial,sans-serif;color:#ffe6a6;margin:4px 0 8px;cursor:pointer;">
+        <input type="checkbox" id="del-follow-sleigh" checked style="accent-color:#f2c96b;" />
+        Watch Santa's Sleigh fly the gift straight to their house!
+      </label>
+      <div class="err-msg" id="del-err"></div>
+      <div id="del-quick-create" style="display:none;background:rgba(255,216,105,.1);border:1.5px solid rgba(242,201,107,.5);border-radius:10px;padding:9px 11px;margin-bottom:8px;font:11.5px Arial,sans-serif;color:#ffe9b8;">
+        That email doesn't have a house in the Village yet!
+        <div style="margin-top:7px;"><button class="btn-primary btn-sm" id="btn-quick-create-recipient">🏠 Create Account &amp; Build House Now</button></div>
+      </div>
+      <div class="info-note" style="margin-bottom:4px;">Logged in as <b id="del-sender-name">Guest</b> • Every registered user gets a walk-in cottage in the <b>Snowy Village</b> with received gifts &amp; name tags under their Christmas tree!</div>
+      <div class="btn-row">
+        <button class="btn-ghost" data-close="modal-delivery">Cancel</button>
+        <button class="btn-santa" id="btn-confirm-delivery">🛷 Dispatch with Santa's Sleigh</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- OPEN RECEIVED GIFT CARD MODAL -->
+<div class="modal-backdrop" id="modal-open-gift">
+  <div class="modal-card narrow">
+    <div class="modal-hdr">
+      <div><div class="modal-title" id="open-gift-title">🎁 A Christmas Gift!</div><div class="modal-sub" id="open-gift-sub">Under your Christmas Tree</div></div>
+      <button class="icon-close" data-close="modal-open-gift">✕</button>
+    </div>
+    <div style="text-align:center;font-size:48px;margin:6px 0;">🎁✨</div>
+    <div class="info-note" id="open-gift-body" style="font-size:13px;line-height:1.55;"></div>
+    <div class="btn-row">
+      <button class="btn-primary" data-close="modal-open-gift">Back to Village</button>
+    </div>
+  </div>
+</div>
+
+<!-- LOGIN / SIGN UP MODAL -->
+<div class="modal-backdrop" id="modal-login">
+  <div class="modal-card narrow">
+    <div class="modal-hdr">
+      <div><div class="modal-title">🎅 Santa Delivery Account</div><div class="modal-sub">Sign in locally to send unlimited gifts &amp; keep your ledger</div></div>
+      <button class="icon-close" data-close="modal-login">✕</button>
+    </div>
+    <div id="login-signed-in" style="display:none;">
+      <div class="info-note">Signed in as <b id="acct-display-name"></b> (<span id="acct-display-email"></span>)<br>Total gifts dispatched by you: <b id="acct-sent-count">0</b> — unlimited sends unlocked!</div>
+      <div class="btn-row">
+        <button class="btn-ghost" id="btn-logout">Sign Out</button>
+        <button class="btn-primary" data-close="modal-login">Back to Workshop</button>
+      </div>
+    </div>
+    <div id="login-form-box">
+      <div class="tabs">
+        <button class="tab-btn active" data-auth-mode="login">Sign In</button>
+        <button class="tab-btn" data-auth-mode="signup">Create Account</button>
+      </div>
+      <div class="field" id="auth-name-field" style="display:none;"><label>Your Name</label><input type="text" id="auth-name" placeholder="e.g., Alex Claus" maxlength="36" /></div>
+      <div class="field"><label>Email ID</label><input type="email" id="auth-email" placeholder="you@example.com" /></div>
+      <div class="field"><label>Password</label><input type="password" id="auth-pass" placeholder="At least 4 characters" /></div>
+      <div class="err-msg" id="auth-err"></div>
+      <div class="info-note">Accounts are stored locally in this browser (<code>localStorage</code>) so you can send as many gifts as you wish without any server setup.</div>
+      <div class="btn-row">
+        <button class="btn-ghost" data-close="modal-login">Cancel</button>
+        <button class="btn-santa" id="btn-auth-submit">Sign In</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x162d42);
+scene.fog = new THREE.FogExp2(0x162d42, 0.0058);
+
+const camera = new THREE.PerspectiveCamera(74, innerWidth/innerHeight, 0.1, 180);
+camera.position.set(0, 1.72, 13);
+scene.add(camera);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
+document.body.appendChild(renderer.domElement);
+
+// --- Cartoon / Storybook Toon Shading Helpers ---
+function makeToonGradient(steps) {
+  const data = new Uint8Array(steps.length * 4);
+  for (let i = 0; i < steps.length; i++) {
+    const v = steps[i];
+    data[i * 4] = v;
+    data[i * 4 + 1] = v;
+    data[i * 4 + 2] = v;
+    data[i * 4 + 3] = 255;
+  }
+  const tex = new THREE.DataTexture(data, steps.length, 1, THREE.RGBAFormat);
+  tex.minFilter = THREE.NearestFilter;
+  tex.magFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  tex.needsUpdate = true;
+  return tex;
+}
+const toonGrad = makeToonGradient([84, 138, 198, 255]);
+const toonGradSoft = makeToonGradient([108, 160, 212, 255]);
+const inkMat = new THREE.LineBasicMaterial({ color: 0x1a0e0e, transparent: true, opacity: 0.62 });
+const hullMat = new THREE.MeshBasicMaterial({ color: 0x1c0f0e, side: THREE.BackSide });
+const hullOutlines = [];
+
+function addEdges(mesh, threshold = 28) {
+  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, threshold), inkMat);
+  mesh.add(edges);
+  return edges;
+}
+function addHullOutline(mesh, scale = 1.055) {
+  const o = new THREE.Mesh(mesh.geometry, hullMat);
+  o.scale.setScalar(scale);
+  o.castShadow = false;
+  o.receiveShadow = false;
+  mesh.add(o);
+  hullOutlines.push({ mesh: o, base: scale });
+  return o;
+}
+
+// Cozy cartoon canvas textures
+function makeWoodFloorTexture() {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#6d452e'; ctx.fillRect(0, 0, 512, 512);
+  const plankH = 64;
+  for (let row = 0; row < 8; row++) {
+    const shade = ['#855538', '#72462d', '#7d4f34', '#683f28'][row % 4];
+    ctx.fillStyle = shade;
+    ctx.fillRect(0, row * plankH + 2, 512, plankH - 4);
+    // Warm top bevel highlight & grain streaks
+    ctx.fillStyle = 'rgba(255,226,182,0.13)';
+    ctx.fillRect(0, row * plankH + 4, 512, 9);
+    ctx.strokeStyle = 'rgba(42,20,10,0.14)'; ctx.lineWidth = 2;
+    for (let g = 0; g < 3; g++) {
+      ctx.beginPath();
+      const gy = row * plankH + 18 + g * 14;
+      ctx.moveTo(0, gy);
+      ctx.bezierCurveTo(160, gy + ((row + g) % 2 ? 6 : -5), 340, gy - ((row + g) % 2 ? 4 : -6), 512, gy);
+      ctx.stroke();
+    }
+    // Cartoon wood knot
+    const kx = (row * 137 + 90) % 440 + 36, ky = row * plankH + 34;
+    ctx.fillStyle = 'rgba(48,24,14,0.25)';
+    ctx.beginPath(); ctx.ellipse(kx, ky, 14, 7, 0.1, 0, Math.PI * 2); ctx.fill();
+    // Plank gap shadow & joints with nails
+    ctx.fillStyle = 'rgba(28,14,8,0.48)';
+    ctx.fillRect(0, (row + 1) * plankH - 3, 512, 3);
+    const offset = (row % 2) * 128 + (row * 37) % 80;
+    for (let x = offset; x < 512; x += 256) {
+      ctx.fillRect(x, row * plankH, 4, plankH);
+      ctx.fillStyle = 'rgba(30,18,12,0.55)';
+      ctx.beginPath(); ctx.arc(x - 10, row * plankH + 14, 2.5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(x + 12, row * plankH + 48, 2.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(28,14,8,0.48)';
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(6, 6);
+  return tex;
+}
+
+function makeWallTexture() {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#255e5a'; ctx.fillRect(0, 0, 256, 256);
+  // Subtle festive diamond wallpaper
+  ctx.fillStyle = 'rgba(255,244,208,0.06)';
+  for (let y = 0; y < 192; y += 32) {
+    for (let x = 0; x < 256; x += 32) {
+      ctx.beginPath();
+      ctx.moveTo(x + 16, y + 4); ctx.lineTo(x + 28, y + 16);
+      ctx.lineTo(x + 16, y + 28); ctx.lineTo(x + 4, y + 16);
+      ctx.closePath(); ctx.fill();
+    }
+  }
+  // Vertical timber slats
+  for (let x = 0; x < 256; x += 64) {
+    ctx.fillStyle = x % 128 === 0 ? 'rgba(255,245,220,0.04)' : 'rgba(10,28,30,0.08)';
+    ctx.fillRect(x, 0, 64, 256);
+    ctx.fillStyle = 'rgba(15,32,34,0.28)';
+    ctx.fillRect(x, 0, 3, 256);
+  }
+  // Cozy warm wood wainscoting + gold chair rail
+  ctx.fillStyle = '#633c25'; ctx.fillRect(0, 196, 256, 60);
+  for (let x = 0; x < 256; x += 32) {
+    ctx.strokeStyle = 'rgba(30,16,8,0.32)'; ctx.lineWidth = 2;
+    ctx.strokeRect(x + 4, 204, 24, 44);
+  }
+  ctx.fillStyle = '#e6b74c'; ctx.fillRect(0, 190, 256, 8);
+  ctx.fillStyle = '#fff0b3'; ctx.fillRect(0, 191, 256, 2);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(4, 1);
+  return tex;
+}
+
+function makeCandyCaneTexture() {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#fff8ee'; ctx.fillRect(0, 0, 256, 256);
+  ctx.fillStyle = '#d92232';
+  for (let i = -256; i < 512; i += 64) {
+    ctx.beginPath();
+    ctx.moveTo(i, 0); ctx.lineTo(i + 28, 0);
+    ctx.lineTo(i - 228, 256); ctx.lineTo(i - 256, 256);
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.fillStyle = '#ffd66b';
+  for (let i = -256; i < 512; i += 64) {
+    ctx.beginPath();
+    ctx.moveTo(i + 30, 0); ctx.lineTo(i + 35, 0);
+    ctx.lineTo(i - 221, 256); ctx.lineTo(i - 226, 256);
+    ctx.closePath(); ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(1, 3);
+  return tex;
+}
+
+function makeBeltTexture() {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#2d3b42'; ctx.fillRect(0, 0, 256, 128);
+  ctx.fillStyle = '#3f535c';
+  for (let x = 0; x < 256; x += 64) ctx.fillRect(x, 0, 12, 128);
+  // Friendly gold chevron arrows pointing +X (toward sleigh!)
+  ctx.strokeStyle = '#ffd45e'; ctx.lineWidth = 10; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (let x = 32; x < 256; x += 128) {
+    ctx.beginPath(); ctx.moveTo(x - 16, 26); ctx.lineTo(x + 22, 64); ctx.lineTo(x - 16, 102); ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(6, 1);
+  return tex;
+}
+
+function makeBrickTexture() {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#472a20'; ctx.fillRect(0, 0, 256, 256);
+  const bh = 32, bw = 64;
+  for (let row = 0; row < 8; row++) {
+    const off = (row % 2) * 32;
+    for (let x = -32; x < 288; x += bw) {
+      ctx.fillStyle = ['#9e3e2d', '#8c3526', '#a84734', '#7d2f22'][(row * 3 + Math.abs(x)) % 4];
+      ctx.fillRect(x + off + 2, row * bh + 2, bw - 4, bh - 4);
+      ctx.fillStyle = 'rgba(255,210,175,0.12)';
+      ctx.fillRect(x + off + 4, row * bh + 4, bw - 8, 5);
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 2);
+  return tex;
+}
+
+function makeWindowVistaTexture() {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  const sky = ctx.createLinearGradient(0, 0, 0, 256);
+  sky.addColorStop(0, '#0e2348'); sky.addColorStop(0.55, '#1d4d7e'); sky.addColorStop(1, '#79bce4');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, 256, 256);
+  // Subtle northern lights ribbon
+  ctx.fillStyle = 'rgba(110, 245, 198, 0.22)';
+  ctx.beginPath(); ctx.moveTo(0, 100); ctx.bezierCurveTo(80, 40, 175, 120, 256, 55); ctx.lineTo(256, 95); ctx.bezierCurveTo(175, 155, 80, 80, 0, 132); ctx.closePath(); ctx.fill();
+  // Glowing cartoon moon & twinkling stars
+  ctx.fillStyle = '#fff3b8'; ctx.beginPath(); ctx.arc(192, 58, 28, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#183f6b'; ctx.beginPath(); ctx.arc(204, 52, 22, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  for (let i = 0; i < 26; i++) {
+    const sx = (i * 73) % 244 + 6, sy = (i * 41) % 130 + 8;
+    ctx.beginPath(); ctx.arc(sx, sy, (i % 3 === 0 ? 2.6 : 1.5), 0, Math.PI * 2); ctx.fill();
+  }
+  // Snowy rolling hills
+  ctx.fillStyle = '#e7f5ff';
+  ctx.beginPath(); ctx.moveTo(0, 200); ctx.quadraticCurveTo(64, 158, 136, 196); ctx.quadraticCurveTo(205, 166, 256, 194); ctx.lineTo(256, 256); ctx.lineTo(0, 256); ctx.closePath(); ctx.fill();
+  // Pine tree silhouettes
+  ctx.fillStyle = '#164d44';
+  for (const [tx, th] of [[38, 56], [72, 42], [176, 52], [218, 46]]) {
+    ctx.beginPath(); ctx.moveTo(tx, 196 - th); ctx.lineTo(tx - 18, 198); ctx.lineTo(tx + 18, 198); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#dff2ff';
+    ctx.beginPath(); ctx.moveTo(tx, 196 - th); ctx.lineTo(tx - 9, 196 - th + 20); ctx.lineTo(tx + 9, 196 - th + 20); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#164d44';
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeRugTexture() {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#8f1b28'; ctx.fillRect(0, 0, 512, 512);
+  ctx.translate(256, 256);
+  ctx.strokeStyle = '#f2c355'; ctx.lineWidth = 18;
+  ctx.beginPath(); ctx.arc(0, 0, 232, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = '#1f7a4d'; ctx.lineWidth = 14;
+  ctx.beginPath(); ctx.arc(0, 0, 200, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = '#ffd978'; ctx.lineWidth = 5;
+  ctx.setLineDash([16, 12]);
+  ctx.beginPath(); ctx.arc(0, 0, 170, 0, Math.PI * 2); ctx.stroke();
+  ctx.setLineDash([]);
+  // Inner star motif
+  ctx.fillStyle = 'rgba(255,214,108,0.35)';
+  for (let i = 0; i < 8; i++) {
+    ctx.save(); ctx.rotate((i * Math.PI) / 4);
+    ctx.beginPath(); ctx.moveTo(0, -145); ctx.lineTo(18, -42); ctx.lineTo(0, -15); ctx.lineTo(-18, -42); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeWrapTexture(bg, accent, style = 0) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, 256, 256);
+  ctx.fillStyle = accent;
+  if (style % 3 === 0) {
+    // Festive diagonal candy stripes
+    ctx.save();
+    for (let i = -256; i < 512; i += 44) {
+      ctx.beginPath();
+      ctx.moveTo(i, 0); ctx.lineTo(i + 18, 0);
+      ctx.lineTo(i - 238, 256); ctx.lineTo(i - 256, 256);
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+  } else if (style % 3 === 1) {
+    // Cheerful polka dots & sparkle stars
+    for (let y = 24; y < 256; y += 64) {
+      for (let x = 24; x < 256; x += 64) {
+        const ox = ((y / 64) % 2) * 32;
+        ctx.beginPath(); ctx.arc((x + ox) % 256, y, 10, 0, Math.PI * 2); ctx.fill();
+        ctx.fillRect((x + ox + 28) % 256 - 2, y - 9, 4, 18);
+        ctx.fillRect((x + ox + 28) % 256 - 9, y - 2, 18, 4);
+      }
+    }
+  } else {
+    // Storybook diamonds
+    for (let y = 0; y < 256; y += 64) {
+      for (let x = 0; x < 256; x += 64) {
+        ctx.beginPath();
+        ctx.moveTo(x + 32, y + 10); ctx.lineTo(x + 54, y + 32);
+        ctx.lineTo(x + 32, y + 54); ctx.lineTo(x + 10, y + 32);
+        ctx.closePath(); ctx.fill();
+      }
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// Cozy bright cartoon lighting
+scene.add(new THREE.HemisphereLight(0xeef6ff, 0x704936, 1.3));
+const warm = new THREE.DirectionalLight(0xffe9bf, 1.85);
+warm.position.set(-15, 25, 12);
+warm.castShadow = true;
+warm.shadow.mapSize.set(2048, 2048);
+warm.shadow.camera.left = -48; warm.shadow.camera.right = 48;
+warm.shadow.camera.top = 48; warm.shadow.camera.bottom = -48;
+scene.add(warm);
+const rim = new THREE.DirectionalLight(0x9bd2ff, 0.55);
+rim.position.set(22, 14, -18);
+scene.add(rim);
+
+const mat = (c, opts = {}) => new THREE.MeshToonMaterial({
+  color: c,
+  gradientMap: opts.soft ? toonGradSoft : toonGrad,
+  ...(opts.emissive !== undefined ? { emissive: opts.emissive, emissiveIntensity: opts.emissiveIntensity ?? 0.25 } : {}),
+  ...(opts.map ? { map: opts.map } : {}),
+  ...(opts.transparent ? { transparent: true, opacity: opts.opacity ?? 0.8 } : {})
+});
+
+const wood = mat(0x825134);
+const darkWood = mat(0x472d20);
+const floorMat = mat(0xffffff, { map: makeWoodFloorTexture(), soft: true });
+const wallMat = mat(0xffffff, { map: makeWallTexture(), soft: true });
+const roofMat = mat(0x203e47, { soft: true });
+const gold = mat(0xf4c14e, { emissive: 0x5c3b07, emissiveIntensity: 0.22 });
+const red = mat(0xd42636);
+const green = mat(0x238d58);
+const cream = mat(0xfff1d4, { soft: true });
+const blue = mat(0x3680cf);
+const purple = mat(0x9154bf);
+const silver = mat(0xd4e2ec, { emissive: 0x1d2b35, emissiveIntensity: 0.12 });
+
+const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+function box(x, y, z, sx, sy, sz, material, parent = scene, cast = true, receive = true, outline = false) {
+  const m = new THREE.Mesh(boxGeo, material);
+  m.position.set(x, y, z); m.scale.set(sx, sy, sz);
+  m.castShadow = cast; m.receiveShadow = receive;
+  if (outline) addEdges(m);
+  parent.add(m); return m;
+}
+function cylinder(x, y, z, r1, r2, h, material, parent = scene, seg = 12) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, seg), material);
+  m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true;
+  parent.add(m); return m;
+}
+function sphere(x, y, z, r, material, parent = scene) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), material);
+  m.position.set(x, y, z); m.castShadow = true;
+  parent.add(m); return m;
+}
+
+function doorwayWallZ(cx, z, w, open = false, doorW = 6.4, doorH = 4.9) {
+  if (!open) { box(cx, 3.5, z, w, 7, 0.35, wallMat); return; }
+  const sideW = (w - doorW) / 2;
+  box(cx - doorW / 2 - sideW / 2, 3.5, z, sideW, 7, 0.35, wallMat);
+  box(cx + doorW / 2 + sideW / 2, 3.5, z, sideW, 7, 0.35, wallMat);
+  box(cx, doorH + (7 - doorH) / 2, z, doorW, 7 - doorH, 0.35, wallMat);
+  // Gold cartoon doorframe trim
+  box(cx - doorW / 2, doorH / 2, z, 0.28, doorH, 0.56, gold);
+  box(cx + doorW / 2, doorH / 2, z, 0.28, doorH, 0.56, gold);
+  box(cx, doorH, z, doorW + 0.56, 0.32, 0.58, gold);
+}
+function doorwayWallX(x, cz, d, open = false, doorW = 6.4, doorH = 4.9) {
+  if (!open) { box(x, 3.5, cz, 0.35, 7, d, wallMat); return; }
+  const sideD = (d - doorW) / 2;
+  box(x, 3.5, cz - doorW / 2 - sideD / 2, 0.35, 7, sideD, wallMat);
+  box(x, 3.5, cz + doorW / 2 + sideD / 2, 0.35, 7, sideD, wallMat);
+  box(x, doorH + (7 - doorH) / 2, cz, 0.35, 7 - doorH, doorW, wallMat);
+  // Gold cartoon doorframe trim
+  box(x, doorH / 2, cz - doorW / 2, 0.56, doorH, 0.28, gold);
+  box(x, doorH / 2, cz + doorW / 2, 0.56, doorH, 0.28, gold);
+  box(x, doorH, cz, 0.58, 0.32, doorW + 0.56, gold);
+}
+
+function roomShell(cx, cz, w, d, label, doors = {}) {
+  box(cx, -0.18, cz, w, 0.35, d, floorMat, scene, false, true);
+  box(cx, 7, cz, w, 0.35, d, roofMat, scene, false, false);
+  doorwayWallX(cx - w / 2, cz, d, !!doors.west);
+  doorwayWallX(cx + w / 2, cz, d, !!doors.east);
+  doorwayWallZ(cx, cz - d / 2, w, !!doors.north);
+  doorwayWallZ(cx, cz + d / 2, w, !!doors.south);
+  for (let x = cx - w / 2 + 1; x < cx + w / 2; x += 5) box(x, 6.65, cz, 0.24, 0.38, d, wood);
+}
+
+// Connected corridors bridging room gaps
+function corridorX(x1, x2, cz, width = 6.8, h = 4.9) {
+  const cx = (x1 + x2) / 2, len = Math.abs(x2 - x1) + 0.2;
+  box(cx, -0.18, cz, len, 0.35, width, floorMat, scene, false, true);
+  box(cx, h + 0.15, cz, len, 0.35, width, roofMat, scene, false, false);
+  box(cx, h / 2, cz - width / 2, len, h, 0.3, wallMat);
+  box(cx, h / 2, cz + width / 2, len, h, 0.3, wallMat);
+  // Festive red runner carpet guiding Santa
+  box(cx, 0.015, cz, len + 2.4, 0.03, 3.2, red, scene, false, true);
+  box(cx, 0.02, cz - 1.45, len + 2.4, 0.03, 0.16, gold, scene, false, true);
+  box(cx, 0.02, cz + 1.45, len + 2.4, 0.03, 0.16, gold, scene, false, true);
+}
+function corridorZ(z1, z2, cx, width = 6.8, h = 4.9) {
+  const cz = (z1 + z2) / 2, len = Math.abs(z2 - z1) + 0.2;
+  box(cx, -0.18, cz, width, 0.35, len, floorMat, scene, false, true);
+  box(cx, h + 0.15, cz, width, 0.35, len, roofMat, scene, false, false);
+  box(cx - width / 2, h / 2, cz, 0.3, h, len, wallMat);
+  box(cx + width / 2, h / 2, cz, 0.3, h, len, wallMat);
+  box(cx, 0.015, cz, 3.2, 0.03, len + 2.4, red, scene, false, true);
+  box(cx - 1.45, 0.02, cz, 0.16, 0.03, len + 2.4, gold, scene, false, true);
+  box(cx + 1.45, 0.02, cz, 0.16, 0.03, len + 2.4, gold, scene, false, true);
+}
+
+roomShell(0, 0, 34, 34, 'Main Gift Hall', { east: true, south: true });
+roomShell(-39, 0, 38, 34, 'Toy Storage', { south: true });
+roomShell(39, 0, 38, 34, 'Wrapping Atelier', { west: true });
+roomShell(0, -39, 34, 38, 'Santa’s Office', { south: true });
+roomShell(0, 39, 34, 38, 'Grand Dispatch', { north: true, south: true });
+roomShell(-39, -39, 38, 38, 'Mechanical Toy Room', { south: true });
+corridorX(17, 20, 0);
+corridorZ(17, 20, 0);
+
+// Decorative room signage & doorway directional signs
+function sign(x, y, z, text, rotY = 0, w = 7, h = 1.75) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#143330'; ctx.fillRect(0, 0, 512, 128);
+  ctx.strokeStyle = '#f2c155'; ctx.lineWidth = 10; ctx.strokeRect(5, 5, 502, 118);
+  ctx.fillStyle = '#ffe9b2'; ctx.font = 'bold 38px Georgia'; ctx.textAlign = 'center';
+  ctx.fillText(text, 256, 78);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex }));
+  m.position.set(x, y, z); m.rotation.y = rotY;
+  scene.add(m);
+}
+sign(0, 5.8, -16.7, 'MAIN GIFT HALL');
+sign(-39, 5.8, -16.7, 'TOY STORAGE');
+sign(39, 5.8, -16.7, 'WRAPPING ATELIER');
+sign(0, 5.8, -55.7, 'SANTA’S OFFICE');
+sign(0, 5.8, 22.5, 'GRAND DISPATCH');
+sign(-39, 5.8, -55.7, 'TOY ENGINE ROOM');
+// Clear doorway signs guiding Santa
+sign(16.7, 5.5, 0, 'WRAPPING ATELIER →', -Math.PI / 2, 5.6, 1.25);
+sign(20.3, 5.5, 0, '← MAIN GIFT HALL', Math.PI / 2, 5.6, 1.25);
+sign(0, 5.5, 16.7, '↓ GRAND DISPATCH', Math.PI, 5.6, 1.25);
+sign(0, 5.5, 20.3, '↑ MAIN GIFT HALL', 0, 5.6, 1.25);
+sign(0, 5.5, 57.6, '↓ SLEIGH & SNOWY VILLAGE', Math.PI, 6.2, 1.25);
+sign(0, 5.5, 58.35, '↑ GRAND DISPATCH WORKSHOP', 0, 6.2, 1.25);
+
+// --- Gift System (Standard + Custom 3D Models + Shape-Fitted Wrapping) ---
+const giftMats = [red, green, blue, purple, cream, mat(0xc4823b), mat(0xb8385c), mat(0x2f9b95)];
+const ribbonMats = [gold, cream, red, green, silver];
+const wrapPaperTexs = [
+  makeWrapTexture('#d42436', '#ffd562', 0),
+  makeWrapTexture('#1d8f57', '#fff2d0', 1),
+  makeWrapTexture('#2b73c9', '#ffe17d', 2),
+  makeWrapTexture('#8f46c4', '#ffe9a8', 0),
+  makeWrapTexture('#e6a92e', '#fff6dc', 1)
+];
+const wrapPaperMats = wrapPaperTexs.map((tex, i) => mat(0xffffff, {
+  map: tex,
+  emissive: [0x3b0b10, 0x0a2e1d, 0x0b2242, 0x261038, 0x422d07][i],
+  emissiveIntensity: 0.16
+}));
+const wrapPaperFoilMats = wrapPaperTexs.map((tex, i) => mat(0xffffff, {
+  map: tex,
+  emissive: [0x4a0f15, 0x0d3b25, 0x102d56, 0x33144a, 0x563908][i],
+  emissiveIntensity: 0.24,
+  transparent: true,
+  opacity: 0.68
+}));
+const wrappedRibbonMat = mat(0xffe066, { emissive: 0x705008, emissiveIntensity: 0.32 });
+const tagMat = mat(0xfff5dc, { soft: true });
+const sealMat = mat(0xd92534);
+const beltTex = makeBeltTexture();
+const candyTex = makeCandyCaneTexture();
+const candyMat = mat(0xffffff, { map: candyTex, emissive: 0x260808, emissiveIntensity: 0.12 });
+const brickMat = mat(0xffffff, { map: makeBrickTexture(), soft: true });
+const windowVistaMat = new THREE.MeshBasicMaterial({ map: makeWindowVistaTexture() });
+
+const pickableGifts = [];
+const customGifts = [];
+function gift(x, y, z, s = 1, idx = 0, opts = {}) {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  (opts.parent || scene).add(g);
+
+  const w = s * (0.7 + ((idx * 13) % 5) * 0.08);
+  const h = s * (0.55 + ((idx * 7) % 4) * 0.09);
+  const d = s * (0.65 + ((idx * 11) % 3) * 0.1);
+
+  const bodyMat = opts.wrapped ? wrapPaperMats[idx % wrapPaperMats.length] : giftMats[idx % giftMats.length];
+  const lidMat = opts.wrapped ? wrapPaperMats[(idx + 1) % wrapPaperMats.length] : giftMats[(idx + 3) % giftMats.length];
+  const ribbon = opts.wrapped ? wrappedRibbonMat : ribbonMats[(idx + 2) % ribbonMats.length];
+
+  const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), bodyMat);
+  body.castShadow = true; body.receiveShadow = true;
+  addEdges(body, 30);
+  g.add(body);
+
+  const band1 = new THREE.Mesh(new THREE.BoxGeometry(w * 1.025, h * 1.03, d * 0.14), ribbon);
+  g.add(band1);
+  const band2 = new THREE.Mesh(new THREE.BoxGeometry(w * 0.14, h * 1.03, d * 1.025), ribbon);
+  g.add(band2);
+
+  const lid = new THREE.Mesh(new THREE.BoxGeometry(w * 1.1, 0.095 * s, d * 1.1), lidMat);
+  lid.position.y = h / 2 + 0.035 * s;
+  lid.castShadow = true;
+  addEdges(lid, 30);
+  g.add(lid);
+
+  const bow1 = new THREE.Mesh(new THREE.TorusGeometry(0.14 * s, 0.042 * s, 8, 14, 1.15 * Math.PI), ribbon);
+  bow1.position.set(-0.085 * s, h / 2 + 0.13 * s, 0);
+  bow1.rotation.z = 0.5;
+  g.add(bow1);
+  const bow2 = bow1.clone();
+  bow2.position.x = 0.085 * s;
+  bow2.rotation.z = 2.6;
+  g.add(bow2);
+
+  const tagGroup = new THREE.Group();
+  tagGroup.position.set(w * 0.24, h / 2 + 0.092 * s, d * 0.18);
+  tagGroup.rotation.y = 0.35;
+  const tagCard = new THREE.Mesh(new THREE.BoxGeometry(0.19 * s, 0.018 * s, 0.12 * s), tagMat);
+  addEdges(tagCard, 40);
+  const seal = new THREE.Mesh(new THREE.CylinderGeometry(0.038 * s, 0.038 * s, 0.025 * s, 10), sealMat);
+  seal.position.set(-0.05 * s, 0.012 * s, 0);
+  tagGroup.add(tagCard, seal);
+  tagGroup.visible = !!opts.wrapped;
+  g.add(tagGroup);
+
+  const maxDim = Math.max(w, h + 0.2 * s, d);
+  const data = {
+    mesh: g, body, lid, band1, band2, bow1, bow2, tagGroup,
+    w, h, d, s, idx, maxDim,
+    name: opts.name || 'Christmas Present',
+    isCustom: false,
+    shapeHint: 'box',
+    wrapMode: 'fitted',
+    wrapped: !!opts.wrapped,
+    status: opts.status || 'world',
+    beltIndex: 0
+  };
+  g.userData.gift = data;
+  if (opts.pickable) pickableGifts.push(data);
+  return g;
+}
+
+// Helper: detect best wrapping silhouette from actual 3D bounding box
+function detectShapeHint(bw, bh, bd, override = '') {
+  if (override && override !== 'auto') return override;
+  const minH = Math.min(bw, bd);
+  const maxH = Math.max(bw, bd);
+  const horizRatio = maxH / Math.max(minH, 0.001);
+  if (bh > maxH * 1.25 && horizRatio < 1.38) return 'cylinder';
+  const maxAll = Math.max(bw, bh, bd);
+  const minAll = Math.min(bw, bh, bd);
+  if (maxAll / Math.max(minAll, 0.001) < 1.22) return 'sphere';
+  return 'box';
+}
+
+function buildFittedWrapOverlay(g) {
+  const { bw, bh, bd, cx, cy, cz, idx, shapeHint, wrapMode } = g;
+  const overlay = new THREE.Group();
+  overlay.position.set(cx, cy, cz);
+  const isFoil = wrapMode === 'ribboned';
+  const paperMat = isFoil
+    ? wrapPaperFoilMats[idx % wrapPaperFoilMats.length]
+    : wrapPaperMats[idx % wrapPaperMats.length];
+  const s = Math.max(bw, bh, bd);
+  let bowY = bh / 2;
+
+  if (shapeHint === 'sphere') {
+    const r = Math.max(bw, bh, bd) * 0.54;
+    const shell = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 16), paperMat);
+    shell.castShadow = !isFoil;
+    addHullOutline(shell, 1.035);
+    overlay.add(shell);
+    const bandA = new THREE.Mesh(new THREE.TorusGeometry(r * 1.015, r * 0.065, 8, 28), wrappedRibbonMat);
+    const bandB = bandA.clone(); bandB.rotation.y = Math.PI / 2;
+    overlay.add(bandA, bandB);
+    bowY = r;
+  } else if (shapeHint === 'cylinder') {
+    const r = Math.max(bw, bd) * 0.54;
+    const h = bh * 1.05;
+    const shell = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 20), paperMat);
+    shell.castShadow = !isFoil;
+    addEdges(shell, 42);
+    overlay.add(shell);
+    const topCap = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.07, r * 1.07, h * 0.08, 20), paperMat);
+    topCap.position.y = h / 2 + h * 0.02;
+    addEdges(topCap, 42);
+    overlay.add(topCap);
+    // Ruffled candy-wrapper collar rings top & bottom
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(r * 0.96, r * 0.075, 8, 20), wrappedRibbonMat);
+    collar.rotation.x = Math.PI / 2;
+    collar.position.y = h * 0.34;
+    const ribA = new THREE.Mesh(new THREE.BoxGeometry(r * 2.08, h * 1.08, r * 0.14), wrappedRibbonMat);
+    const ribB = new THREE.Mesh(new THREE.BoxGeometry(r * 0.14, h * 1.08, r * 2.08), wrappedRibbonMat);
+    overlay.add(collar, ribA, ribB);
+    bowY = h / 2 + h * 0.06;
+  } else {
+    // Snug custom-proportioned box wrapping fitted exactly to (bw, bh, bd)!
+    const pad = isFoil ? 1.04 : 1.07;
+    const fw = bw * pad, fh = bh * pad, fd = bd * pad;
+    const shell = new THREE.Mesh(new THREE.BoxGeometry(fw, fh, fd), paperMat);
+    shell.castShadow = !isFoil;
+    addEdges(shell, 30);
+    overlay.add(shell);
+    const lid = new THREE.Mesh(new THREE.BoxGeometry(fw * 1.06, Math.max(0.05, fh * 0.12), fd * 1.06), paperMat);
+    lid.position.y = fh / 2 + Math.max(0.015, fh * 0.02);
+    addEdges(lid, 30);
+    overlay.add(lid);
+    const b1 = new THREE.Mesh(new THREE.BoxGeometry(fw * 1.03, fh * 1.06, Math.max(0.06, fd * 0.14)), wrappedRibbonMat);
+    const b2 = new THREE.Mesh(new THREE.BoxGeometry(Math.max(0.06, fw * 0.14), fh * 1.06, fd * 1.03), wrappedRibbonMat);
+    overlay.add(b1, b2);
+    bowY = fh / 2 + Math.max(0.05, fh * 0.09);
+  }
+
+  // Sculpted double gold bow perched cleanly on top of the fitted shape
+  const bowR = Math.max(0.09, s * 0.16);
+  const bow1 = new THREE.Mesh(new THREE.TorusGeometry(bowR, bowR * 0.28, 8, 14, 1.18 * Math.PI), wrappedRibbonMat);
+  bow1.position.set(-bowR * 0.65, bowY + bowR * 0.55, 0);
+  bow1.rotation.z = 0.5;
+  const bow2 = bow1.clone();
+  bow2.position.x = bowR * 0.65;
+  bow2.rotation.z = 2.6;
+  overlay.add(bow1, bow2);
+
+  // Cream gift tag with red wax seal
+  const tag = new THREE.Group();
+  tag.position.set(bw * 0.24, bowY + 0.03, bd * 0.2);
+  tag.rotation.y = 0.35;
+  const card = new THREE.Mesh(new THREE.BoxGeometry(0.2 * s, 0.02 * s, 0.12 * s), tagMat);
+  addEdges(card, 40);
+  const seal = new THREE.Mesh(new THREE.CylinderGeometry(0.04 * s, 0.04 * s, 0.028 * s, 10), sealMat);
+  seal.position.set(-0.05 * s, 0.014 * s, 0);
+  tag.add(card, seal);
+  overlay.add(tag);
+
+  return overlay;
+}
+
+function applyWrappedVisual(g) {
+  g.wrapped = true;
+  if (g.isCustom) {
+    if (g.wrapOverlay) g.mesh.remove(g.wrapOverlay);
+    g.wrapOverlay = buildFittedWrapOverlay(g);
+    g.mesh.add(g.wrapOverlay);
+    // Keep inner 3D model visible in translucent foil mode, hide inside opaque fitted wrap
+    if (g.modelRoot) g.modelRoot.visible = (g.wrapMode === 'ribboned');
+    return;
+  }
+  const paper = wrapPaperMats[g.idx % wrapPaperMats.length];
+  g.body.material = paper;
+  g.lid.material = paper;
+  g.band1.material = wrappedRibbonMat;
+  g.band2.material = wrappedRibbonMat;
+  g.bow1.material = wrappedRibbonMat;
+  g.bow2.material = wrappedRibbonMat;
+  g.bow1.scale.setScalar(1.22);
+  g.bow2.scale.setScalar(1.22);
+  g.tagGroup.visible = true;
+}
+
+// Register any arbitrary THREE.Object3D (GLTF model or cartoon preset) as a pickable gift!
+function registerCustomGift(modelRoot, opts = {}) {
+  const wrapper = new THREE.Group();
+  const baseScale = opts.scale || 1.0;
+
+  // Normalize incoming model so max dimension sits comfortably around ~0.95 * scale units
+  const rawBox = new THREE.Box3().setFromObject(modelRoot);
+  const rawSize = new THREE.Vector3();
+  const rawCenter = new THREE.Vector3();
+  rawBox.getSize(rawSize);
+  rawBox.getCenter(rawCenter);
+  const maxRaw = Math.max(rawSize.x, rawSize.y, rawSize.z, 0.01);
+  const normFactor = (0.95 * baseScale) / maxRaw;
+  modelRoot.scale.multiplyScalar(normFactor);
+  modelRoot.position.sub(rawCenter.multiplyScalar(normFactor));
+  // Sit bottom flush at y = -bh/2 so wrapper center sits cleanly on floor
+  const normBox = new THREE.Box3().setFromObject(modelRoot);
+  const normSize = new THREE.Vector3();
+  const normCenter = new THREE.Vector3();
+  normBox.getSize(normSize);
+  normBox.getCenter(normCenter);
+  modelRoot.position.sub(normCenter);
+
+  modelRoot.traverse(c => {
+    if (c.isMesh) {
+      c.castShadow = true;
+      c.receiveShadow = true;
+    }
+  });
+  wrapper.add(modelRoot);
+
+  // Place cleanly right in front of Santa (or at explicit spawnPos)
+  let spawnPos;
+  if (opts.pos) {
+    spawnPos = opts.pos.clone();
+  } else {
+    const fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+    spawnPos = camera.position.clone().addScaledVector(fwd, 2.2);
+    spawnPos.x = Math.max(-54, Math.min(54, spawnPos.x));
+    spawnPos.z = Math.max(-54, Math.min(54, spawnPos.z));
+  }
+  spawnPos.y = normSize.y / 2;
+  wrapper.position.copy(spawnPos);
+  scene.add(wrapper);
+
+  const paperIdx = (opts.paperIdx !== undefined && opts.paperIdx >= 0)
+    ? opts.paperIdx
+    : (customGifts.length % wrapPaperMats.length);
+  const shapeHint = detectShapeHint(normSize.x, normSize.y, normSize.z, opts.shapeOverride || 'auto');
+
+  const data = {
+    id: 'cg_' + Date.now() + '_' + Math.floor(Math.random() * 999),
+    mesh: wrapper,
+    modelRoot,
+    wrapOverlay: null,
+    bw: normSize.x, bh: normSize.y, bd: normSize.z,
+    cx: 0, cy: 0, cz: 0,
+    w: normSize.x, h: normSize.y, d: normSize.z,
+    s: baseScale,
+    idx: paperIdx,
+    maxDim: Math.max(normSize.x, normSize.y, normSize.z),
+    name: opts.name || 'Custom 3D Gift',
+    isCustom: true,
+    shapeHint,
+    wrapMode: opts.wrapMode || 'fitted',
+    wrapped: false,
+    status: 'world',
+    beltIndex: 0
+  };
+  wrapper.userData.gift = data;
+  pickableGifts.push(data);
+  customGifts.push(data);
+  spawnSparkles(spawnPos.clone().add(new THREE.Vector3(0, normSize.y * 0.6, 0)), 18);
+  return data;
+}
+
+// 8 Built-In Cartoon 3D Gift Presets (instant shape-fitted wrap demos!)
+function buildPresetModel(key) {
+  const g = new THREE.Group();
+  const addM = (geo, material, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, outline = true) => {
+    const m = new THREE.Mesh(geo, material);
+    m.position.set(x, y, z); m.rotation.set(rx, ry, rz);
+    if (outline) addHullOutline(m, 1.045);
+    g.add(m); return m;
+  };
+  if (key === 'teddy') {
+    const fur = mat(0xc98b4d), belly = mat(0xf2d3a8), eye = mat(0x231715);
+    addM(new THREE.SphereGeometry(0.32, 16, 12), fur, 0, 0.34, 0);
+    addM(new THREE.SphereGeometry(0.2, 14, 10), belly, 0, 0.32, 0.18, 0, 0, 0, false);
+    addM(new THREE.SphereGeometry(0.25, 16, 12), fur, 0, 0.78, 0);
+    addM(new THREE.SphereGeometry(0.095, 12, 10), fur, -0.2, 0.98, 0);
+    addM(new THREE.SphereGeometry(0.095, 12, 10), fur, 0.2, 0.98, 0);
+    addM(new THREE.SphereGeometry(0.09, 12, 10), belly, 0, 0.73, 0.22, 0, 0, 0, false);
+    addM(new THREE.SphereGeometry(0.04, 10, 8), eye, 0, 0.76, 0.29, 0, 0, 0, false);
+    addM(new THREE.SphereGeometry(0.032, 8, 8), eye, -0.09, 0.84, 0.22, 0, 0, 0, false);
+    addM(new THREE.SphereGeometry(0.032, 8, 8), eye, 0.09, 0.84, 0.22, 0, 0, 0, false);
+    addM(new THREE.CapsuleGeometry(0.09, 0.18, 6, 8), fur, -0.34, 0.42, 0.06, 0, 0, 0.65);
+    addM(new THREE.CapsuleGeometry(0.09, 0.18, 6, 8), fur, 0.34, 0.42, 0.06, 0, 0, -0.65);
+    addM(new THREE.CapsuleGeometry(0.11, 0.16, 6, 8), fur, -0.18, 0.12, 0.16, 1.35, 0, 0);
+    addM(new THREE.CapsuleGeometry(0.11, 0.16, 6, 8), fur, 0.18, 0.12, 0.16, 1.35, 0, 0);
+    return { model: g, name: 'Cartoon Teddy Bear', shape: 'box' };
+  }
+  if (key === 'train') {
+    addM(new THREE.BoxGeometry(0.95, 0.32, 0.44), red, 0, 0.24, 0);
+    addM(new THREE.BoxGeometry(0.38, 0.38, 0.44), blue, -0.25, 0.56, 0);
+    addM(new THREE.CylinderGeometry(0.19, 0.19, 0.52, 14), gold, 0.22, 0.52, 0, 0, 0, Math.PI / 2);
+    addM(new THREE.CylinderGeometry(0.075, 0.055, 0.28, 12), darkWood, 0.36, 0.72, 0);
+    for (const wx of [-0.32, 0, 0.32]) for (const wz of [-0.24, 0.24])
+      addM(new THREE.CylinderGeometry(0.12, 0.12, 0.08, 12), darkWood, wx, 0.12, wz, Math.PI / 2, 0, 0);
+    return { model: g, name: 'Holiday Toy Train', shape: 'box' };
+  }
+  if (key === 'robot') {
+    const bodyM = mat(0x47a3e0), accentM = mat(0xffcf4d);
+    addM(new THREE.BoxGeometry(0.5, 0.54, 0.34), bodyM, 0, 0.56, 0);
+    addM(new THREE.BoxGeometry(0.38, 0.34, 0.32), silver, 0, 1.04, 0);
+    addM(new THREE.SphereGeometry(0.06, 10, 8), red, -0.1, 1.06, 0.16, 0, 0, 0, false);
+    addM(new THREE.SphereGeometry(0.06, 10, 8), red, 0.1, 1.06, 0.16, 0, 0, 0, false);
+    addM(new THREE.CylinderGeometry(0.025, 0.025, 0.22, 8), accentM, 0, 1.3, 0);
+    addM(new THREE.SphereGeometry(0.065, 10, 8), accentM, 0, 1.42, 0);
+    addM(new THREE.BoxGeometry(0.14, 0.38, 0.14), accentM, -0.34, 0.56, 0);
+    addM(new THREE.BoxGeometry(0.14, 0.38, 0.14), accentM, 0.34, 0.56, 0);
+    addM(new THREE.BoxGeometry(0.16, 0.28, 0.2), silver, -0.14, 0.14, 0);
+    addM(new THREE.BoxGeometry(0.16, 0.28, 0.2), silver, 0.14, 0.14, 0);
+    return { model: g, name: 'Retro Toy Robot', shape: 'cylinder' };
+  }
+  if (key === 'snowglobe') {
+    const glass = new THREE.Mesh(new THREE.SphereGeometry(0.42, 20, 16), mat(0xbef0ff, { transparent: true, opacity: 0.48, soft: true }));
+    glass.position.set(0, 0.54, 0);
+    addHullOutline(glass, 1.03);
+    g.add(glass);
+    addM(new THREE.CylinderGeometry(0.32, 0.38, 0.22, 18), wood, 0, 0.12, 0);
+    addM(new THREE.ConeGeometry(0.18, 0.38, 10), green, 0, 0.45, 0, 0, 0, 0, false);
+    addM(new THREE.OctahedronGeometry(0.065), gold, 0, 0.67, 0, 0, 0, 0, false);
+    addM(new THREE.SphereGeometry(0.09, 10, 8), cream, -0.14, 0.32, 0.12, 0, 0, 0, false);
+    return { model: g, name: 'North Pole Snow Globe', shape: 'sphere' };
+  }
+  if (key === 'star') {
+    addM(new THREE.CylinderGeometry(0.22, 0.28, 0.18, 14), darkWood, 0, 0.09, 0);
+    addM(new THREE.CylinderGeometry(0.07, 0.09, 0.4, 12), gold, 0, 0.36, 0);
+    addM(new THREE.OctahedronGeometry(0.34, 0), mat(0xffe15c, { emissive: 0x9c6d08, emissiveIntensity: 0.4 }), 0, 0.78, 0);
+    return { model: g, name: 'Star Trophy', shape: 'cylinder' };
+  }
+  if (key === 'guitar') {
+    addM(new THREE.CylinderGeometry(0.26, 0.26, 0.14, 16), red, 0, 0.28, 0, Math.PI / 2, 0, 0);
+    addM(new THREE.CylinderGeometry(0.18, 0.18, 0.14, 16), red, 0, 0.56, 0, Math.PI / 2, 0, 0);
+    addM(new THREE.CylinderGeometry(0.08, 0.08, 0.16, 12), darkWood, 0, 0.36, 0.02, Math.PI / 2, 0, 0, false);
+    addM(new THREE.BoxGeometry(0.1, 0.62, 0.08), wood, 0, 0.96, 0);
+    addM(new THREE.BoxGeometry(0.17, 0.18, 0.09), gold, 0, 1.32, 0);
+    return { model: g, name: 'Mini Rock Guitar', shape: 'box' };
+  }
+  if (key === 'cake') {
+    addM(new THREE.CylinderGeometry(0.42, 0.42, 0.28, 20), cream, 0, 0.14, 0);
+    addM(new THREE.CylinderGeometry(0.3, 0.3, 0.24, 20), mat(0xff8ca8), 0, 0.4, 0);
+    addM(new THREE.CylinderGeometry(0.18, 0.18, 0.2, 20), cream, 0, 0.62, 0);
+    addM(new THREE.SphereGeometry(0.075, 10, 8), red, 0, 0.78, 0);
+    return { model: g, name: 'Holiday Cake', shape: 'cylinder' };
+  }
+  // Rocket
+  addM(new THREE.CylinderGeometry(0.2, 0.24, 0.85, 16), cream, 0, 0.55, 0);
+  addM(new THREE.ConeGeometry(0.2, 0.38, 16), red, 0, 1.15, 0);
+  addM(new THREE.SphereGeometry(0.09, 12, 10), blue, 0, 0.65, 0.17, 0, 0, 0, false);
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2;
+    addM(new THREE.BoxGeometry(0.06, 0.32, 0.22), red, Math.cos(a) * 0.24, 0.22, Math.sin(a) * 0.24, 0, -a, 0);
+  }
+  return { model: g, name: 'Toy Rocket', shape: 'cylinder' };
+}
+
+let giftCount = 0;
+function rack(x, z, rows = 3, cols = 5, axis = 'z') {
+  const width = axis === 'z' ? 1.05 : 7.2, depth = axis === 'z' ? 7.2 : 1.05;
+  box(x, 2.0, z, width, 0.24, depth, wood, scene, true, true, true);
+  box(x, 4.1, z, width, 0.24, depth, wood, scene, true, true, true);
+  box(x, 6.15, z, width, 0.24, depth, wood, scene, true, true, true);
+  if (axis === 'z') {
+    box(x - width / 2, 3.5, z, 0.2, 6.9, 0.2, darkWood);
+    box(x + width / 2, 3.5, z, 0.2, 6.9, 0.2, darkWood);
+  } else {
+    box(x, 3.5, z - depth / 2, 0.2, 6.9, 0.2, darkWood);
+    box(x, 3.5, z + depth / 2, 0.2, 6.9, 0.2, darkWood);
+  }
+  for (let level = 0; level < 3; level++) {
+    for (let i = 0; i < cols; i++) {
+      const a = axis === 'z' ? x + (i - (cols - 1) / 2) * 1.25 : x;
+      const b = axis === 'z' ? z : z + (i - (cols - 1) / 2) * 1.25;
+      const size = 0.56 + ((i + level) % 3) * 0.16;
+      gift(a, 1.05 + level * 2.05 + size * 0.45, b, size, (giftCount++ * 7 + level * 3 + i) % giftMats.length, { pickable: level === 0 });
+    }
+  }
+}
+
+// Candy-cane doorway pillars & lush cartoon wreaths!
+function candyPillar(x, z, h = 5.2, r = 0.3) {
+  cylinder(x, h / 2, z, r, r, h, candyMat, scene, 16);
+  cylinder(x, 0.12, z, r * 1.28, r * 1.32, 0.24, gold, scene, 16);
+  cylinder(x, h - 0.1, z, r * 1.28, r * 1.28, 0.22, gold, scene, 16);
+}
+function wreath(x, y, z, rotY = 0) {
+  const w = new THREE.Group();
+  w.position.set(x, y, z); w.rotation.y = rotY;
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.2, 10, 20), green);
+  w.add(ring);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const berry = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 8), i % 2 ? red : gold);
+    berry.position.set(Math.cos(a) * 0.68, Math.sin(a) * 0.68, 0.17);
+    w.add(berry);
+  }
+  const bowL = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.06, 8, 12), red);
+  bowL.position.set(-0.18, -0.68, 0.22); bowL.rotation.z = 0.4;
+  const bowR = bowL.clone(); bowR.position.x = 0.18; bowR.rotation.z = -0.4;
+  w.add(bowL, bowR);
+  scene.add(w);
+}
+candyPillar(16.6, -3.55); candyPillar(16.6, 3.55);
+candyPillar(-3.55, 16.6); candyPillar(3.55, 16.6);
+wreath(16.65, 4.35, 0, -Math.PI / 2);
+wreath(0, 4.35, 16.65, Math.PI);
+wreath(20.35, 4.35, 0, Math.PI / 2);
+wreath(0, 4.35, 20.35, 0);
+
+// Main hall aisles
+for (let x of [-12, -6, 6, 12]) rack(x, 0, 3, 5, 'z');
+for (let z of [-12, 12]) for (let x of [-12, -6, 6, 12]) rack(x, z, 3, 5, 'z');
+
+// Large floor gifts (all pickable!)
+for (let i = 0; i < 18; i++) {
+  let x = -14 + (i % 6) * 5.5, z = -13 + Math.floor(i / 6) * 12;
+  const s = 1.1 + (i % 3) * 0.22;
+  const h = s * (0.55 + (((i + 2) * 7) % 4) * 0.09);
+  gift(x, h / 2, z, s, i + 2, { pickable: true });
+}
+// Extra welcoming starter gifts right ahead of spawn so Santa sees them instantly
+gift(-2.3, 0.34, 8.2, 0.92, 0, { pickable: true, name: 'Crimson Ribbon Box' });
+gift(2.2, 0.36, 7.6, 0.98, 2, { pickable: true, name: 'Sapphire Toy Box' });
+gift(0.1, 0.31, 6.2, 0.85, 1, { pickable: true, name: 'Emerald Gift Box' });
+
+// Toy storage shelves and chunky cartoon toys
+for (let x of [-51, -45, -33, -27]) rack(x, 0, 3, 5, 'z');
+for (let z of [-12, 12]) for (let x of [-51, -45, -33, -27]) rack(x, z, 3, 5, 'z');
+const toyMat = mat(0xdba760);
+for (let i = 0; i < 24; i++) {
+  let x = -54 + (i % 6) * 5.8, z = -13 + Math.floor(i / 6) * 8;
+  if (i % 2 === 0) {
+    box(x, 0.55, z, 1.5, 0.55, 0.7, red, scene, true, true, true);
+    cylinder(x - 0.45, 0.18, z - 0.4, 0.22, 0.22, 0.12, darkWood);
+    cylinder(x + 0.45, 0.18, z - 0.4, 0.22, 0.22, 0.12, darkWood);
+    box(x, 0.95, z, 0.7, 0.45, 0.65, blue, scene, true, true, true);
+  } else {
+    sphere(x, 0.7, z, 0.48, toyMat);
+    sphere(x, 0.15, z, 0.22, toyMat);
+    sphere(x - 0.42, 1.02, z, 0.2, toyMat);
+    sphere(x + 0.42, 1.02, z, 0.2, toyMat);
+    sphere(x, 1.18, z + 0.36, 0.12, mat(0x2b1d18));
+  }
+}
+
+// Wrapping Atelier tables, spools, wrapping pads
+for (let x of [31, 39, 47]) {
+  box(x, 0.95, 0, 5, 0.24, 10, wood, scene, true, true, true);
+  box(x - 2.3, 0.48, 0, 0.22, 0.9, 0.22, darkWood);
+  box(x + 2.3, 0.48, 0, 0.22, 0.9, 0.22, darkWood);
+  box(x, 1.08, 0, 3.8, 0.03, 7.6, green, scene, false, true);
+  box(x, 1.09, 0, 4.0, 0.02, 7.8, gold, scene, false, true);
+}
+for (let i = 0; i < 12; i++) {
+  const x = 31 + (i % 3) * 8, z = -4 + Math.floor(i / 3) * 2.3;
+  gift(x, 1.48, z, 0.85, i + 4, { pickable: true });
+  cylinder(x + 1.15, 1.38, z, 0.26, 0.26, 0.56, [red, green, blue, purple][i % 4]);
+}
+for (let i = 0; i < 10; i++) {
+  const x = 29 + i * 2.1;
+  cylinder(x, 1.4, 6, 0.34, 0.34, 0.35, ribbonMats[i % 5]);
+}
+
+// Santa's office desk, cozy BRICK fireplace & animated flickering flames
+box(0, 1.0, -42, 9, 0.35, 3, wood, scene, true, true, true);
+box(-3.8, 0.5, -42, 0.35, 1, 0.35, darkWood);
+box(3.8, 0.5, -42, 0.35, 1, 0.35, darkWood);
+box(0, 1.8, -42, 3, 0.14, 1.3, cream, scene, true, true, true);
+box(0, 2.0, -47, 5.4, 3.8, 0.8, brickMat, scene, true, true, true);
+box(0, 3.9, -46.85, 5.8, 0.28, 1.05, wood, scene, true, true, true);
+box(0, 1.5, -46.55, 3.5, 2.0, 0.16, mat(0x28120e));
+const fireLight = new THREE.PointLight(0xff8f3d, 4.2, 16);
+fireLight.position.set(0, 2, -45.7);
+scene.add(fireLight);
+const flameMeshes = [];
+for (let i = 0; i < 7; i++) {
+  const fl = sphere(-1.2 + i * 0.4, 1.2 + (i % 2) * 0.28, -45.65, 0.24 + (i % 3) * 0.06, mat(i % 2 ? 0xffa82b : 0xff621a, { emissive: 0xff5a00, emissiveIntensity: 0.9 }));
+  flameMeshes.push(fl);
+}
+box(-6, 0.65, -39, 2, 0.25, 2, green, scene, true, true, true);
+for (let i = 0; i < 4; i++) cylinder(-6, 0.9 + i * 0.55, -39, 1.2 - i * 0.22, 0, 1.2, green);
+
+// Grand Dispatch conveyors (animated scrolling chevrons + golden sleigh arches!)
+const beltZs = [31, 39, 47];
+const beltMat = mat(0xffffff, { map: beltTex });
+for (let z of beltZs) {
+  box(0, 1.2, z, 20, 0.32, 2.1, beltMat, scene, true, true, true);
+  box(0, 1.2, z - 1.12, 20, 0.42, 0.16, red);
+  box(0, 1.2, z + 1.12, 20, 0.42, 0.16, red);
+  for (let x = -9; x <= 9; x += 1.5) cylinder(x, 0.95, z, 0.28, 0.28, 1.85, silver);
+  box(10.2, 2.0, z - 1.25, 0.35, 3.2, 0.35, gold);
+  box(10.2, 2.0, z + 1.25, 0.35, 3.2, 0.35, gold);
+  box(10.2, 3.6, z, 0.42, 0.38, 2.9, gold);
+}
+for (let i = 0; i < 6; i++) {
+  gift(-8 + i * 2.5, 1.72, 47, 0.78, i + 5, { wrapped: true, status: 'dispatched' });
+}
+
+// Mechanical room: spinning animated gold gears and toy-making benches
+const spinningGears = [];
+for (let x of [-51, -39, -27]) {
+  box(x, 1, -39, 6, 0.25, 8, wood, scene, true, true, true);
+  for (let j = 0; j < 3; j++) cylinder(x - 1.5 + j * 1.5, 1.55, -39, 0.42, 0.42, 0.25, gold);
+}
+for (let i = 0; i < 9; i++) {
+  const gear = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.2, 8, 12), gold);
+  gear.position.set(-52 + (i % 3) * 12, 3.2, -48 + Math.floor(i / 3) * 8);
+  addHullOutline(gear, 1.04);
+  scene.add(gear);
+  spinningGears.push(gear);
+}
+
+// Central Christmas Tree + plush crimson-and-gold circular rug!
+const treeRug = new THREE.Mesh(new THREE.CircleGeometry(4.6, 36), mat(0xffffff, { map: makeRugTexture(), soft: true }));
+treeRug.rotation.x = -Math.PI / 2;
+treeRug.position.set(0, 0.025, 0);
+treeRug.receiveShadow = true;
+scene.add(treeRug);
+
+const treeX = 0, treeZ = 0;
+cylinder(treeX, 0.4, treeZ, 0.52, 0.76, 0.85, wood);
+for (let i = 0; i < 5; i++) cylinder(treeX, 1.25 + i * 0.78, treeZ, 3.25 - i * 0.55, 0, 1.95, mat(0x1e8a52), scene, 10);
+const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.72), mat(0xffe066, { emissive: 0xffaa00, emissiveIntensity: 0.75 }));
+star.position.set(0, 5.6, 0);
+scene.add(star);
+for (let i = 0; i < 42; i++) {
+  let a = i * 2.399, r = 0.65 + (i % 5) * 0.42, y = 0.8 + (i / 42) * 4.5;
+  sphere(Math.cos(a) * r, y, Math.sin(a) * r, 0.13, i % 3 === 0 ? gold : (i % 3 === 1 ? red : cream));
+}
+for (let i = 0; i < 16; i++) {
+  let a = i * 2.4;
+  const l = new THREE.PointLight(i % 2 ? 0xffd178 : 0x9bd6ff, 0.5, 4.5);
+  l.position.set(Math.cos(a) * 2.05, 1 + (i % 5) * 0.85, Math.sin(a) * 2.05);
+  scene.add(l);
+}
+// Rising magical sparkles orbiting the tree
+const treeMagicGeo = new THREE.BufferGeometry();
+const treeMagicN = 48, treeMagicPos = new Float32Array(treeMagicN * 3);
+for (let i = 0; i < treeMagicN; i++) {
+  const a = Math.random() * Math.PI * 2, r = 1.6 + Math.random() * 2.2;
+  treeMagicPos[i * 3] = Math.cos(a) * r;
+  treeMagicPos[i * 3 + 1] = Math.random() * 5.8;
+  treeMagicPos[i * 3 + 2] = Math.sin(a) * r;
+}
+treeMagicGeo.setAttribute('position', new THREE.BufferAttribute(treeMagicPos, 3));
+const treeMagic = new THREE.Points(treeMagicGeo, new THREE.PointsMaterial({ color: 0xffe885, size: 0.16, transparent: true, opacity: 0.9 }));
+scene.add(treeMagic);
+
+// Hanging garlands with glowing multicolor fairy bulbs & warm pendant lights
+for (let z of [-14, 0, 14]) for (let x of [-14, 0, 14]) {
+  const p = new THREE.PointLight(0xffdca3, 1.4, 20);
+  p.position.set(x, 6.1, z); scene.add(p);
+  cylinder(x, 6.55, z, 0.04, 0.04, 0.9, darkWood);
+  sphere(x, 5.95, z, 0.3, mat(0xffe29c, { emissive: 0xffbb55, emissiveIntensity: 0.72 }));
+}
+for (let x of [31, 39, 47]) {
+  const p = new THREE.PointLight(0xffe2a8, 1.45, 20);
+  p.position.set(x, 5.8, 0); scene.add(p);
+  sphere(x, 5.8, 0, 0.26, mat(0xffe29c, { emissive: 0xffbb55, emissiveIntensity: 0.72 }));
+}
+for (let z of [31, 39, 47]) {
+  const p = new THREE.PointLight(0xd9f2ff, 1.35, 20);
+  p.position.set(0, 5.8, z); scene.add(p);
+  sphere(0, 5.8, z, 0.26, mat(0xe6f6ff, { emissive: 0x8fd0ff, emissiveIntensity: 0.58 }));
+}
+
+const bulbMats = [
+  mat(0xffde6a, { emissive: 0xffb700, emissiveIntensity: 0.9 }),
+  mat(0xff5263, { emissive: 0xd91b2e, emissiveIntensity: 0.85 }),
+  mat(0x5ef0a5, { emissive: 0x16b368, emissiveIntensity: 0.85 }),
+  mat(0x7fd1ff, { emissive: 0x2692e0, emissiveIntensity: 0.85 })
+];
+function garland(x1, z1, x2, z2, y) {
+  const pts = [];
+  for (let i = 0; i <= 30; i++) {
+    let t = i / 30;
+    pts.push(new THREE.Vector3(x1 + (x2 - x1) * t, y - 0.6 * Math.sin(Math.PI * t), z1 + (z2 - z1) * t));
+  }
+  const curve = new THREE.CatmullRomCurve3(pts);
+  scene.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 50, 0.1, 7, false), green));
+  for (let i = 0; i < 14; i++) {
+    let t = i / 13;
+    sphere(x1 + (x2 - x1) * t, y - 0.6 * Math.sin(Math.PI * t) - 0.08, z1 + (z2 - z1) * t, 0.14, bulbMats[i % bulbMats.length]);
+  }
+}
+garland(-16, -15, 16, -15, 6.2);
+garland(-16, 15, 16, 15, 6.2);
+garland(22, -13, 56, -13, 6.1);
+garland(22, 13, 56, 13, 6.1);
+garland(-14, 24, 14, 24, 6.1);
+garland(-14, 52, 14, 52, 6.1);
+
+// Starry North Pole windows with aurora, crescent moon & snowy pine silhouettes!
+for (let roomX of [-39, 0, 39]) {
+  for (let i = 0; i < 3; i++) {
+    const x = roomX - 8 + i * 8;
+    box(x, 3.9, -16.72, 3.2, 3.2, 0.12, windowVistaMat, scene, false, false);
+    box(x, 3.9, -16.6, 3.45, 0.18, 0.2, gold);
+    box(x, 3.9, -16.6, 0.18, 3.45, 0.2, gold);
+    box(x, 2.25, -16.55, 3.55, 0.18, 0.28, cream);
+  }
+}
+
+// Cozy snow particles
+const snowGeo = new THREE.BufferGeometry(), snowN = 900, snowPos = new Float32Array(snowN * 3), snowVel = [];
+for (let i = 0; i < snowN; i++) {
+  snowPos[i * 3] = (Math.random() - 0.5) * 110;
+  snowPos[i * 3 + 1] = Math.random() * 22;
+  snowPos[i * 3 + 2] = (Math.random() - 0.5) * 120;
+  snowVel.push(0.45 + Math.random() * 0.75);
+}
+snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
+const snow = new THREE.Points(snowGeo, new THREE.PointsMaterial({ color: 0xf0f8ff, size: 0.09, transparent: true, opacity: 0.8 }));
+scene.add(snow);
+
+// --- Visual Indicators (Target Ring + Station Beacons) ---
+const targetRingMat = new THREE.MeshBasicMaterial({ color: 0xffe066, side: THREE.DoubleSide, transparent: true, opacity: 0.9 });
+const targetRing = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.55, 24), targetRingMat);
+targetRing.rotation.x = -Math.PI / 2;
+targetRing.visible = false;
+scene.add(targetRing);
+
+function makeBeacon(x, y, z, colorHex, radius = 3.2) {
+  const m = new THREE.Mesh(
+    new THREE.RingGeometry(radius - 0.22, radius, 36),
+    new THREE.MeshBasicMaterial({ color: colorHex, side: THREE.DoubleSide, transparent: true, opacity: 0.0 })
+  );
+  m.rotation.x = -Math.PI / 2;
+  m.position.set(x, y, z);
+  scene.add(m);
+  return m;
+}
+const wrapBeacon = makeBeacon(39, 0.04, 0, 0xffd257, 8.2);
+const dispatchBeacon = makeBeacon(0, 0.04, 39, 0x6bf2a8, 9.2);
+
+// Sparkle Burst Particles for wrapping & dispatching
+const sparkles = [];
+const sparkGeo = new THREE.OctahedronGeometry(0.065, 0);
+const sparkColors = [0xffe066, 0xffffff, 0xff5a68, 0x6bf2a8];
+function spawnSparkles(worldPos, count = 18) {
+  for (let i = 0; i < count; i++) {
+    const m = new THREE.Mesh(sparkGeo, new THREE.MeshBasicMaterial({ color: sparkColors[i % sparkColors.length], transparent: true, opacity: 1 }));
+    m.position.copy(worldPos);
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 1.2 + Math.random() * 2.4;
+    const vel = new THREE.Vector3(Math.cos(angle) * speed, 1.4 + Math.random() * 2.4, Math.sin(angle) * speed);
+    scene.add(m);
+    sparkles.push({ mesh: m, vel, life: 0, maxLife: 0.65 + Math.random() * 0.45 });
+  }
+}
+
+// --- First-Person SANTA CLAUS Viewmodel (Red Velvet Sleeves, Fluffy White Cuffs, White Gloves + Subtle Belly/Belt) ---
+const viewModel = new THREE.Group();
+camera.add(viewModel);
+
+// Gentle local fill light so Santa's gloved hands & carried gift always pop crisply
+const vmLight = new THREE.PointLight(0xfff0d4, 0.85, 3.2);
+vmLight.position.set(0.1, 0.25, -0.35);
+viewModel.add(vmLight);
+
+const santaRedMat = mat(0xd11d2a, { emissive: 0x2e0508, emissiveIntensity: 0.25 });
+const santaFurMat = mat(0xfbf9f4, { emissive: 0x1c1c1a, emissiveIntensity: 0.16, soft: true });
+const santaGloveMat = mat(0xffffff, { emissive: 0x1e1e1c, emissiveIntensity: 0.16, soft: true });
+const santaGoldMat = mat(0xf6c94d, { emissive: 0x6b4706, emissiveIntensity: 0.25 });
+const santaBeltMat = mat(0x231b1a);
+
+function buildSantaArm(side) {
+  // side: -1 for left, +1 for right
+  const root = new THREE.Group();
+  const armBody = new THREE.Group();
+  // Align cylinder +Y forward along camera -Z (and local +Z becomes UP)
+  armBody.rotation.x = -Math.PI / 2;
+  root.add(armBody);
+
+  // Plump tailored red Santa coat sleeve
+  const sleeveGeo = new THREE.CylinderGeometry(0.088, 0.114, 0.56, 16);
+  const sleeve = new THREE.Mesh(sleeveGeo, santaRedMat);
+  sleeve.position.y = 0.02;
+  addHullOutline(sleeve, 1.05);
+  armBody.add(sleeve);
+
+  // Thin festive gold trim ring just behind cuff
+  const goldTrim = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.011, 8, 18), santaGoldMat);
+  goldTrim.rotation.x = Math.PI / 2;
+  goldTrim.position.y = 0.265;
+  armBody.add(goldTrim);
+
+  // Thick fluffy white Santa fur cuff (core cylinder + sculpted cloud puffs!)
+  const cuffGroup = new THREE.Group();
+  cuffGroup.position.y = 0.315;
+  const cuffCore = new THREE.Mesh(new THREE.CylinderGeometry(0.104, 0.108, 0.1, 16), santaFurMat);
+  addHullOutline(cuffCore, 1.055);
+  cuffGroup.add(cuffCore);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const puff = new THREE.Mesh(new THREE.SphereGeometry(0.044, 10, 8), santaFurMat);
+    puff.position.set(Math.cos(a) * 0.096, (i % 2 ? 0.015 : -0.015), Math.sin(a) * 0.096);
+    addHullOutline(puff, 1.08);
+    cuffGroup.add(puff);
+  }
+  armBody.add(cuffGroup);
+
+  // Crisp plump white Santa glove
+  const glove = new THREE.Group();
+  glove.position.y = 0.425;
+  armBody.add(glove);
+
+  const palm = new THREE.Mesh(new THREE.SphereGeometry(0.072, 14, 12), santaGloveMat);
+  palm.scale.set(0.86, 1.05, 1.0);
+  addHullOutline(palm, 1.06);
+  glove.add(palm);
+
+  // Subtle decorative stitching lines on back of glove
+  const stitch = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.055, 0.014), mat(0xd8d3c8));
+  stitch.position.set(-side * 0.054, 0.0, 0.018);
+  glove.add(stitch);
+
+  // Curled friendly cartoon fingers
+  for (let i = 0; i < 4; i++) {
+    const finger = new THREE.Mesh(new THREE.CapsuleGeometry(0.019, 0.055, 6, 8), santaGloveMat);
+    finger.position.set(side * 0.016, 0.075 - Math.abs(i - 1.5) * 0.008, 0.042 - i * 0.026);
+    finger.rotation.z = side * 0.52;
+    addHullOutline(finger, 1.07);
+    glove.add(finger);
+  }
+
+  // Plump thumb on inner/top side
+  const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.022, 0.048, 6, 8), santaGloveMat);
+  thumb.position.set(-side * 0.028, 0.012, 0.068);
+  thumb.rotation.x = 0.6;
+  thumb.rotation.z = -side * 0.35;
+  addHullOutline(thumb, 1.07);
+  glove.add(thumb);
+
+  viewModel.add(root);
+  return { root, armBody, cuffGroup, glove };
+}
+
+const leftArm = buildSantaArm(-1);
+const rightArm = buildSantaArm(1);
+
+// Subtle jolly Santa belly + black belt + gleaming gold buckle visible when looking down!
+const santaBelly = new THREE.Group();
+const bellyMesh = new THREE.Mesh(new THREE.SphereGeometry(0.46, 18, 14), santaRedMat);
+bellyMesh.position.set(0, -1.04, -0.34);
+bellyMesh.scale.set(1.12, 0.92, 0.88);
+addHullOutline(bellyMesh, 1.035);
+const bellyFur = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.6, 10), santaFurMat);
+bellyFur.position.set(0, -0.82, -0.68);
+bellyFur.rotation.x = 0.45;
+const beltMesh = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.055, 10, 26), santaBeltMat);
+beltMesh.position.set(0, -0.89, -0.36);
+beltMesh.rotation.x = Math.PI / 2 - 0.14;
+beltMesh.scale.set(1.06, 0.9, 1.0);
+const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.045), santaGoldMat);
+buckle.position.set(0, -0.82, -0.77);
+buckle.rotation.x = -0.18;
+addEdges(buckle, 30);
+santaBelly.add(bellyMesh, bellyFur, beltMesh, buckle);
+viewModel.add(santaBelly);
+
+// Held gift mount nestled right between Santa's white-gloved hands
+const heldMount = new THREE.Group();
+heldMount.position.set(0, -0.25, -0.74);
+viewModel.add(heldMount);
+
+// --- Gentle Web Audio SFX & Copyright-Free Christmas Music Engine ---
+let audioCtx = null;
+let sfxEnabled = true;
+function ensureAudio() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+function playSfx(type) {
+  if (!sfxEnabled) return;
+  try {
+    const ctx = ensureAudio();
+    const now = ctx.currentTime;
+    const tone = (freq, start, dur, vol = 0.08, wave = 'triangle') => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = wave;
+      osc.frequency.setValueAtTime(freq, now + start);
+      gain.gain.setValueAtTime(0.001, now + start);
+      gain.gain.exponentialRampToValueAtTime(vol, now + start + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + start + dur);
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.start(now + start); osc.stop(now + start + dur + 0.02);
+    };
+    if (type === 'pickup') { tone(260, 0, 0.11, 0.08, 'sine'); tone(390, 0.05, 0.12, 0.06, 'triangle'); }
+    else if (type === 'wrap') { tone(523.25, 0, 0.18, 0.07); tone(659.25, 0.07, 0.2, 0.07); tone(783.99, 0.14, 0.24, 0.08); tone(1046.5, 0.22, 0.34, 0.07, 'sine'); }
+    else if (type === 'dispatch') { tone(880, 0, 0.25, 0.07, 'sine'); tone(1174.66, 0.09, 0.32, 0.07, 'sine'); tone(1318.5, 0.18, 0.4, 0.06, 'sine'); }
+    else if (type === 'drop') { tone(210, 0, 0.12, 0.07, 'sine'); }
+    else if (type === 'spawn') { tone(440, 0, 0.12, 0.07); tone(660, 0.06, 0.16, 0.07); tone(880, 0.12, 0.22, 0.06, 'sine'); }
+  } catch (e) { /* audio optional */ }
+}
+
+// Public-domain traditional Christmas carols (100% copyright-free live synth!)
+const NOTE_FREQ = {
+  R: 0,
+  C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.00, A4: 440.00, Bb4: 466.16, B4: 493.88,
+  C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, Fs5: 739.99, G5: 783.99, A5: 880.00, B5: 987.77,
+  C3: 130.81, D3: 146.83, E3: 164.81, F3: 174.61, G3: 196.00, A3: 220.00, B3: 246.94
+};
+const CHRISTMAS_TRACKS = [
+  {
+    name: 'We Wish You a Merry Christmas',
+    bpm: 132,
+    melody: [
+      ['G4',1],['C5',1],['C5',.5],['D5',.5],['C5',.5],['B4',.5],['A4',1],['A4',1],
+      ['A4',1],['D5',1],['D5',.5],['E5',.5],['D5',.5],['C5',.5],['B4',1],['G4',1],
+      ['G4',1],['E5',1],['E5',.5],['F5',.5],['E5',.5],['D5',.5],['C5',1],['A4',1],
+      ['G4',.5],['G4',.5],['A4',1],['D5',1],['B4',1],['C5',2]
+    ],
+    bass: [
+      ['C3',2],['A3',2],['F3',2],['G3',2],
+      ['G3',2],['C3',2],['F3',2],['G3',2],
+      ['C3',2],['A3',2],['D3',2],['G3',2],
+      ['C3',4]
+    ]
+  },
+  {
+    name: 'Jingle Bells',
+    bpm: 148,
+    melody: [
+      ['E5',1],['E5',1],['E5',2],['E5',1],['E5',1],['E5',2],
+      ['E5',1],['G5',1],['C5',1.5],['D5',.5],['E5',4],
+      ['F5',1],['F5',1],['F5',1.5],['F5',.5],['F5',1],['E5',1],['E5',1],['E5',.5],['E5',.5],
+      ['E5',1],['D5',1],['D5',1],['E5',1],['D5',2],['G5',2],
+      ['E5',1],['E5',1],['E5',2],['E5',1],['E5',1],['E5',2],
+      ['E5',1],['G5',1],['C5',1.5],['D5',.5],['E5',4],
+      ['F5',1],['F5',1],['F5',1.5],['F5',.5],['F5',1],['E5',1],['E5',1],['E5',.5],['E5',.5],
+      ['G5',1],['G5',1],['F5',1],['D5',1],['C5',4]
+    ],
+    bass: [
+      ['C3',4],['C3',4],['C3',4],['C3',4],
+      ['F3',4],['C3',4],['G3',4],['G3',4],
+      ['C3',4],['C3',4],['C3',4],['C3',4],
+      ['F3',4],['C3',4],['G3',4],['C3',4]
+    ]
+  },
+  {
+    name: 'Deck the Halls',
+    bpm: 128,
+    melody: [
+      ['G5',1.5],['F5',.5],['E5',1],['D5',1],['C5',1],['D5',1],['E5',1],['C5',1],
+      ['D5',.5],['E5',.5],['F5',.5],['D5',.5],['E5',1.5],['D5',.5],['C5',1],['B4',1],['C5',2],
+      ['G5',1.5],['F5',.5],['E5',1],['D5',1],['C5',1],['D5',1],['E5',1],['C5',1],
+      ['D5',.5],['E5',.5],['F5',.5],['D5',.5],['E5',1.5],['D5',.5],['C5',1],['B4',1],['C5',2]
+    ],
+    bass: [
+      ['C3',4],['F3',2],['G3',2],['C3',4],['G3',2],['C3',2],
+      ['C3',4],['F3',2],['G3',2],['C3',4],['G3',2],['C3',2]
+    ]
+  }
+];
+
+let musicEnabled = true;
+let musicVolume = 0.55;
+let currentTrackIdx = 0;
+let musicTimer = null;
+let musicMelodyIdx = 0;
+let musicBassIdx = 0;
+let musicStarted = false;
+let noiseBuf = null;
+
+function playBellNote(freq, dur, vol, isBass = false) {
+  if (!freq || !musicEnabled) return;
+  try {
+    const ctx = ensureAudio();
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const over = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = isBass ? 'sine' : 'triangle';
+    over.type = 'sine';
+    osc.frequency.setValueAtTime(freq, now);
+    over.frequency.setValueAtTime(freq * (isBass ? 2 : 3), now);
+    const overGain = ctx.createGain();
+    overGain.gain.setValueAtTime(isBass ? 0.1 : 0.16, now);
+    const peak = vol * musicVolume * (isBass ? 0.08 : 0.09);
+    gain.gain.setValueAtTime(0.0005, now);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.001, peak), now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0005, now + Math.max(0.18, dur * (isBass ? 1.15 : 1.05)));
+    osc.connect(gain); over.connect(overGain); overGain.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now); over.start(now);
+    const stopT = now + Math.max(0.22, dur * 1.2);
+    osc.stop(stopT); over.stop(stopT);
+  } catch (e) {}
+}
+
+function playSleighShaker() {
+  if (!musicEnabled || musicVolume <= 0.01) return;
+  try {
+    const ctx = ensureAudio();
+    if (!noiseBuf) {
+      noiseBuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.09), ctx.sampleRate);
+      const d = noiseBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuf;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'highpass'; filter.frequency.value = 5200;
+    const g = ctx.createGain();
+    g.gain.value = 0.025 * musicVolume;
+    src.connect(filter); filter.connect(g); g.connect(ctx.destination);
+    src.start();
+  } catch (e) {}
+}
+
+function stepMusic() {
+  clearTimeout(musicTimer);
+  if (!musicEnabled) return;
+  const track = CHRISTMAS_TRACKS[currentTrackIdx % CHRISTMAS_TRACKS.length];
+  const beatSec = 60 / track.bpm;
+  const [mNote, mBeats] = track.melody[musicMelodyIdx % track.melody.length];
+  playBellNote(NOTE_FREQ[mNote] || 0, mBeats * beatSec, 1.0, false);
+  if (musicMelodyIdx % 2 === 0) {
+    const [bNote, bBeats] = track.bass[musicBassIdx % track.bass.length];
+    playBellNote(NOTE_FREQ[bNote] || 0, bBeats * beatSec, 0.8, true);
+    musicBassIdx++;
+    playSleighShaker();
+  }
+  musicMelodyIdx++;
+  musicTimer = setTimeout(stepMusic, mBeats * beatSec * 1000);
+}
+function startMusic() {
+  if (!musicEnabled) return;
+  ensureAudio();
+  musicStarted = true;
+  clearTimeout(musicTimer);
+  stepMusic();
+}
+function updateMusicBtn() {
+  const b = document.getElementById('btn-music');
+  b.textContent = musicEnabled ? '♪ Music: ON' : '♪ Music: OFF';
+  b.classList.toggle('music-on', musicEnabled);
+}
+function toggleMusic() {
+  musicEnabled = !musicEnabled;
+  if (musicEnabled) startMusic();
+  else clearTimeout(musicTimer);
+  updateMusicBtn();
+  notify(musicEnabled ? `Playing: ${CHRISTMAS_TRACKS[currentTrackIdx].name}` : 'Christmas music muted');
+}
+
+// --- Local Accounts / Login & Unlimited Sent Gift Ledger ---
+const STORE_USERS = 'santa_workshop_users_v1';
+const STORE_SESSION = 'santa_workshop_session_v1';
+const STORE_LEDGER = 'santa_workshop_ledger_v1';
+const STORE_WEBHOOK = 'santa_workshop_webhook_v1';
+
+function loadJSON(key, fallback) {
+  try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; }
+  catch (e) { return fallback; }
+}
+function saveJSON(key, val) {
+  try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
+}
+function simpleHash(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return 'h_' + (h >>> 0).toString(16);
+}
+let currentUser = loadJSON(STORE_SESSION, null);
+let sentLedger = loadJSON(STORE_LEDGER, []);
+let webhookUrl = localStorage.getItem(STORE_WEBHOOK) || '';
+
+function refreshAccountUI() {
+  const btn = document.getElementById('btn-account');
+  if (currentUser) {
+    const myCount = sentLedger.filter(r => r.fromEmail === currentUser.email).length;
+    btn.textContent = `🎅 ${currentUser.name} (${myCount})`;
+    btn.classList.add('logged-in');
+  } else {
+    btn.textContent = '👤 Sign In';
+    btn.classList.remove('logged-in');
+  }
+  const signedInBox = document.getElementById('login-signed-in');
+  const formBox = document.getElementById('login-form-box');
+  if (currentUser) {
+    signedInBox.style.display = 'block';
+    formBox.style.display = 'none';
+    document.getElementById('acct-display-name').textContent = currentUser.name;
+    document.getElementById('acct-display-email').textContent = currentUser.email;
+    document.getElementById('acct-sent-count').textContent = String(sentLedger.filter(r => r.fromEmail === currentUser.email).length);
+  } else {
+    signedInBox.style.display = 'none';
+    formBox.style.display = 'block';
+  }
+}
+
+function buildMailtoHref(rec) {
+  const subj = `🎁 Santa Claus Sent You "${rec.giftName}"!`;
+  const body =
+    `Ho ho ho${rec.recipientName ? ' ' + rec.recipientName : ''},\n\n` +
+    `${rec.fromUser} sent you a wrapped 3D gift from Santa's Magical Workshop!\n` +
+    `Gift: ${rec.giftName} (${rec.giftShape} shape, ${rec.wrapStyle} wrap)\n` +
+    `Message: ${rec.message}\n\n` +
+    `Sent on: ${new Date(rec.sentAt).toLocaleString()}\n` +
+    `With Christmas cheer,\nSanta Claus & The North Pole Workshop`;
+  return `mailto:${encodeURIComponent(rec.toEmail)}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`;
+}
+
+function renderLedgerUI() {
+  document.getElementById('ledger-count').textContent = String(sentLedger.length);
+  const box = document.getElementById('ledger-list');
+  if (!sentLedger.length) {
+    box.innerHTML = '<div class="info-note" style="margin:0;">No gifts dispatched yet. Pick up a gift, wrap it at the Wrapping Atelier, and deliver it at Grand Dispatch!</div>';
+    return;
+  }
+  box.innerHTML = '';
+  for (const rec of [...sentLedger].reverse()) {
+    const row = document.createElement('div');
+    row.className = 'list-item';
+    const info = document.createElement('div');
+    info.innerHTML = `<b>🎁 ${escapeHtml(rec.giftName)}</b><span class="badge green">${escapeHtml(rec.giftShape)}</span>
+      <div class="meta">To: <b>${escapeHtml(rec.toEmail)}</b>${rec.recipientName ? ' (' + escapeHtml(rec.recipientName) + ')' : ''} • From: ${escapeHtml(rec.fromUser)} • ${new Date(rec.sentAt).toLocaleTimeString()}</div>`;
+    const actions = document.createElement('div');
+    actions.style.cssText = 'display:flex;gap:5px;flex-shrink:0;';
+    const mailA = document.createElement('a');
+    mailA.href = buildMailtoHref(rec);
+    mailA.className = 'btn-primary btn-sm';
+    mailA.style.textDecoration = 'none';
+    mailA.textContent = '✉ Mail';
+    const copyBtn = document.createElement('button');
+    copyBtn.className = 'btn-ghost btn-sm';
+    copyBtn.textContent = 'Copy';
+    copyBtn.onclick = () => {
+      navigator.clipboard?.writeText(`Gift: ${rec.giftName}\nTo: ${rec.toEmail}\nMessage: ${rec.message}`);
+      notify('Gift receipt copied!');
+    };
+    actions.append(mailA, copyBtn);
+    row.append(info, actions);
+    box.appendChild(row);
+  }
+}
+
+function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
+
+function renderCustomGiftList() {
+  document.getElementById('custom-gift-count').textContent = String(customGifts.length);
+  const box = document.getElementById('custom-gift-list');
+  if (!customGifts.length) {
+    box.innerHTML = '<div class="info-note" style="margin:0;">No custom 3D gifts added yet. Upload a .glb/.gltf or click a cartoon shape above to spawn one right in front of Santa!</div>';
+    return;
+  }
+  box.innerHTML = '';
+  for (const g of customGifts) {
+    const row = document.createElement('div');
+    row.className = 'list-item';
+    const info = document.createElement('div');
+    info.innerHTML = `<b>${escapeHtml(g.name)}</b><span class="badge">${escapeHtml(g.shapeHint)}</span><span class="badge green">${escapeHtml(g.status)}</span>
+      <div class="meta">Size: ${g.bw.toFixed(2)}×${g.bh.toFixed(2)}×${g.bd.toFixed(2)}m • Wrap: ${g.wrapped ? 'Wrapped ✓' : g.wrapMode}</div>`;
+    const actions = document.createElement('div');
+    actions.style.cssText = 'display:flex;gap:5px;flex-shrink:0;';
+    if (g.status === 'world') {
+      const bringBtn = document.createElement('button');
+      bringBtn.className = 'btn-primary btn-sm';
+      bringBtn.textContent = 'Bring to Me';
+      bringBtn.onclick = () => {
+        const fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+        const np = camera.position.clone().addScaledVector(fwd, 2.0);
+        g.mesh.position.set(Math.max(-54, Math.min(54, np.x)), g.h / 2, Math.max(-54, Math.min(54, np.z)));
+        notify(`Moved "${g.name}" in front of Santa!`);
+      };
+      actions.appendChild(bringBtn);
+    }
+    const rmBtn = document.createElement('button');
+    rmBtn.className = 'btn-ghost btn-sm';
+    rmBtn.textContent = '✕';
+    rmBtn.onclick = () => {
+      if (carriedGift === g) { carriedGift = null; updateCounters('carried'); }
+      scene.remove(g.mesh);
+      heldMount.remove(g.mesh);
+      const pi = pickableGifts.indexOf(g); if (pi >= 0) pickableGifts.splice(pi, 1);
+      const ci = customGifts.indexOf(g); if (ci >= 0) customGifts.splice(ci, 1);
+      renderCustomGiftList();
+    };
+    actions.appendChild(rmBtn);
+    row.append(info, actions);
+    box.appendChild(row);
+  }
+}
+
+// --- Interactable Stations ---
+const interactables = [];
+function addInteract(x, y, z, r, name, description) {
+  interactables.push({ p: new THREE.Vector3(x, y, z), r, name, description });
+}
+addInteract(0, 1, 0, 3.3, 'The Christmas Tree', 'The star at the top glows with North Pole magic. Ho ho ho!');
+addInteract(0, 1, -42, 4.2, 'Santa’s Desk', 'Your delivery ledger is open. Open the Admin Panel to review every sent gift!');
+addInteract(39, 1, 0, 4.2, 'Wrapping Station', 'Bring any gift or custom 3D model here and press E to wrap it fitted to its shape!');
+addInteract(0, 1, 39, 4.2, 'Dispatch Conveyor', 'Bring a wrapped gift here and press E to email-dispatch it straight to the sleigh!');
+addInteract(-39, 1, 0, 4.2, 'Toy Storage', 'Teddy bears, trains, wooden toys and puzzles fill every shelf.');
+addInteract(-39, 1, -39, 4.2, 'Toy Engine Room', 'Spinning golden gears hum cheerfully as the last toys come together.');
+
+// --- Gameplay State & HUD References ---
+let carriedGift = null;
+let packedCount = 0;
+let dispatchedCount = sentLedger.length;
+let hoveredGift = null;
+let activeModal = null; // null | 'admin' | 'delivery' | 'login'
+const conveyorQueue = [];
+
+let carryBlend = 0;
+let pickupAnim = 0;
+let wrapAnim = 0;
+let dispatchAnim = 0;
+let swayX = 0, swayY = 0;
+let bobPhase = 0;
+
+const keys = {};
+let yaw = 0, pitch = 0, locked = false, vy = 0, onGround = true;
+
+const center = document.getElementById('center');
+const promptEl = document.getElementById('prompt');
+const crosshair = document.getElementById('crosshair');
+const roomLabel = document.getElementById('room');
+const toast = document.getElementById('toast');
+const countCarriedEl = document.getElementById('count-carried');
+const countPackedEl = document.getElementById('count-packed');
+const countDispatchedEl = document.getElementById('count-dispatched');
+const cardCarried = document.getElementById('card-carried');
+const cardPacked = document.getElementById('card-packed');
+const cardDispatched = document.getElementById('card-dispatched');
+const carryStatusEl = document.getElementById('carry-status');
+
+function popCard(card) {
+  card.classList.remove('pop');
+  void card.offsetWidth;
+  card.classList.add('pop');
+}
+function updateCounters(popWhich = '') {
+  countCarriedEl.textContent = carriedGift ? '1' : '0';
+  countPackedEl.textContent = String(packedCount);
+  countDispatchedEl.textContent = String(dispatchedCount);
+  cardCarried.classList.toggle('active', !!carriedGift);
+  if (popWhich === 'carried') popCard(cardCarried);
+  if (popWhich === 'packed') popCard(cardPacked);
+  if (popWhich === 'dispatched') popCard(cardDispatched);
+
+  carryStatusEl.className = '';
+  if (!carriedGift) {
+    carryStatusEl.textContent = 'Pick up a gift to begin';
+  } else if (!carriedGift.wrapped) {
+    carryStatusEl.textContent = `${carriedGift.name} → Wrapping Atelier`;
+    carryStatusEl.classList.add('wrap-next');
+  } else {
+    carryStatusEl.textContent = `Wrapped ${carriedGift.name} → Grand Dispatch`;
+    carryStatusEl.classList.add('dispatch-next');
+  }
+}
+updateCounters();
+refreshAccountUI();
+renderLedgerUI();
+renderCustomGiftList();
+document.getElementById('admin-webhook').value = webhookUrl;
+
+// Modal helpers
+function openModal(id) {
+  for (const el of document.querySelectorAll('.modal-backdrop')) el.classList.remove('open');
+  activeModal = id;
+  if (document.pointerLockElement === renderer.domElement) document.exitPointerLock();
+  center.style.display = 'none';
+  document.getElementById(id).classList.add('open');
+  if (id === 'modal-admin') { renderCustomGiftList(); renderLedgerUI(); }
+  if (id === 'modal-login') refreshAccountUI();
+  if (id === 'modal-delivery') prepareDeliveryModal();
+}
+function closeModal(id, resumePlay = false) {
+  document.getElementById(id).classList.remove('open');
+  if (activeModal === id) activeModal = null;
+  if (!activeModal) {
+    if (resumePlay) start();
+    else center.style.display = locked ? 'none' : 'flex';
+  }
+}
+document.querySelectorAll('[data-close]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const id = btn.getAttribute('data-close');
+    const resume = btn.textContent.toLowerCase().includes('resume') || btn.textContent.toLowerCase().includes('back to workshop');
+    closeModal(id, resume);
+  });
+});
+document.querySelectorAll('.tab-btn[data-tab]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const parent = btn.closest('.modal-card');
+    parent.querySelectorAll('.tab-btn[data-tab]').forEach(b => b.classList.remove('active'));
+    parent.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(btn.dataset.tab).classList.add('active');
+  });
+});
+
+// HUD & start buttons
+document.getElementById('btn-admin').addEventListener('click', () => openModal('modal-admin'));
+document.getElementById('start-admin').addEventListener('click', () => openModal('modal-admin'));
+document.getElementById('btn-account').addEventListener('click', () => openModal('modal-login'));
+document.getElementById('start-login').addEventListener('click', () => openModal('modal-login'));
+document.getElementById('btn-music').addEventListener('click', toggleMusic);
+document.getElementById('admin-music-toggle').addEventListener('click', toggleMusic);
+document.getElementById('admin-sfx-toggle').addEventListener('click', e => {
+  sfxEnabled = !sfxEnabled;
+  e.target.textContent = sfxEnabled ? '🔔 SFX: ON' : '🔕 SFX: OFF';
+});
+document.getElementById('admin-track').addEventListener('change', e => {
+  currentTrackIdx = parseInt(e.target.value, 10) || 0;
+  musicMelodyIdx = 0; musicBassIdx = 0;
+  if (musicEnabled) startMusic();
+  notify(`Now playing: ${CHRISTMAS_TRACKS[currentTrackIdx].name}`);
+});
+document.getElementById('admin-music-vol').addEventListener('input', e => {
+  const v = parseInt(e.target.value, 10);
+  musicVolume = v / 100;
+  document.getElementById('admin-vol-val').textContent = v + '%';
+});
+document.getElementById('admin-gift-scale').addEventListener('input', e => {
+  document.getElementById('admin-scale-val').textContent = parseFloat(e.target.value).toFixed(1) + 'x';
+});
+document.getElementById('admin-style-mode').addEventListener('change', e => {
+  const ultra = e.target.value === 'ultra';
+  inkMat.opacity = ultra ? 0.62 : 0.3;
+  renderer.toneMappingExposure = ultra ? 1.12 : 1.04;
+  for (const h of hullOutlines) h.mesh.scale.setScalar(ultra ? h.base : 1 + (h.base - 1) * 0.55);
+  notify(ultra ? 'Ultra Cartoon Pop enabled!' : 'Soft Storybook Cartoon enabled!');
+});
+
+// Login / Signup handlers
+let authMode = 'login';
+document.querySelectorAll('[data-auth-mode]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    authMode = btn.dataset.authMode;
+    document.querySelectorAll('[data-auth-mode]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('auth-name-field').style.display = authMode === 'signup' ? 'flex' : 'none';
+    document.getElementById('btn-auth-submit').textContent = authMode === 'signup' ? 'Create Account & Unlock' : 'Sign In';
+    document.getElementById('auth-err').textContent = '';
+  });
+});
+document.getElementById('btn-auth-submit').addEventListener('click', () => {
+  const email = document.getElementById('auth-email').value.trim().toLowerCase();
+  const pass = document.getElementById('auth-pass').value;
+  const name = document.getElementById('auth-name').value.trim();
+  const errEl = document.getElementById('auth-err');
+  errEl.textContent = '';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { errEl.textContent = 'Please enter a valid email address.'; return; }
+  if (pass.length < 4) { errEl.textContent = 'Password must be at least 4 characters.'; return; }
+  const users = loadJSON(STORE_USERS, {});
+  if (authMode === 'signup') {
+    if (!name) { errEl.textContent = 'Please enter your name.'; return; }
+    if (users[email]) { errEl.textContent = 'Account already exists — switch to Sign In.'; return; }
+    users[email] = { name, email, passHash: simpleHash(pass), createdAt: Date.now() };
+    saveJSON(STORE_USERS, users);
+    currentUser = { name, email };
+    saveJSON(STORE_SESSION, currentUser);
+    refreshAccountUI();
+    notify(`Welcome, ${name}! Unlimited gift sending unlocked.`);
+    closeModal('modal-login', false);
+    if (carriedGift && carriedGift.wrapped && isInDispatchZone()) openModal('modal-delivery');
+  } else {
+    const u = users[email];
+    if (!u || u.passHash !== simpleHash(pass)) { errEl.textContent = 'Invalid email or password (create an account if new!).'; return; }
+    currentUser = { name: u.name, email: u.email };
+    saveJSON(STORE_SESSION, currentUser);
+    refreshAccountUI();
+    notify(`Welcome back, ${u.name}!`);
+    closeModal('modal-login', false);
+    if (carriedGift && carriedGift.wrapped && isInDispatchZone()) openModal('modal-delivery');
+  }
+});
+document.getElementById('btn-logout').addEventListener('click', () => {
+  currentUser = null;
+  localStorage.removeItem(STORE_SESSION);
+  refreshAccountUI();
+  notify('Signed out.');
+});
+
+// Admin Ledger controls
+document.getElementById('btn-save-webhook').addEventListener('click', () => {
+  webhookUrl = document.getElementById('admin-webhook').value.trim();
+  localStorage.setItem(STORE_WEBHOOK, webhookUrl);
+  notify(webhookUrl ? 'Webhook URL saved!' : 'Webhook cleared — using local ledger + mailto.');
+});
+document.getElementById('btn-clear-ledger').addEventListener('click', () => {
+  sentLedger = []; saveJSON(STORE_LEDGER, sentLedger);
+  renderLedgerUI(); refreshAccountUI();
+  notify('Sent ledger cleared.');
+});
+document.getElementById('btn-export-ledger').addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify(sentLedger, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'santa_sent_gifts_ledger.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+// GLTF / GLB custom 3D gift loader + built-in cartoon preset buttons
+const gltfLoader = new GLTFLoader();
+const dropzone = document.getElementById('glb-dropzone');
+const fileInput = document.getElementById('glb-file');
+dropzone.addEventListener('click', () => fileInput.click());
+dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('drag'); });
+dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag'));
+dropzone.addEventListener('drop', e => {
+  e.preventDefault(); dropzone.classList.remove('drag');
+  if (e.dataTransfer.files[0]) handleCustomGlbFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change', () => {
+  if (fileInput.files[0]) handleCustomGlbFile(fileInput.files[0]);
+  fileInput.value = '';
+});
+
+function getAdminGiftOpts(fallbackName) {
+  return {
+    name: document.getElementById('admin-gift-name').value.trim() || fallbackName,
+    wrapMode: document.getElementById('admin-wrap-mode').value,
+    paperIdx: parseInt(document.getElementById('admin-paper-style').value, 10),
+    scale: parseFloat(document.getElementById('admin-gift-scale').value) || 1.0
+  };
+}
+
+function handleCustomGlbFile(file) {
+  const ext = file.name.split('.').pop().toLowerCase();
+  if (ext !== 'glb' && ext !== 'gltf') {
+    notify('Please upload a .glb or .gltf 3D model file.');
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      gltfLoader.parse(ev.target.result, '', gltf => {
+        const baseName = file.name.replace(/\.(glb|gltf)$/i, '');
+        const opts = getAdminGiftOpts(baseName);
+        const created = registerCustomGift(gltf.scene, opts);
+        playSfx('spawn');
+        renderCustomGiftList();
+        notify(`Spawned "${created.name}" (${created.shapeHint} wrap fit) right in front of Santa!`);
+      }, err => {
+        console.error(err);
+        notify('Could not parse 3D model. Use a self-contained .glb or embedded .gltf.');
+      });
+    } catch (err) {
+      console.error(err);
+      notify('Error loading 3D file.');
+    }
+  };
+  if (ext === 'glb') reader.readAsArrayBuffer(file);
+  else reader.readAsText(file);
+}
+
+document.querySelectorAll('.preset-btn[data-preset]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const preset = buildPresetModel(btn.dataset.preset);
+    const opts = getAdminGiftOpts(preset.name);
+    opts.shapeOverride = opts.wrapMode === 'fitted' ? preset.shape : 'auto';
+    const created = registerCustomGift(preset.model, opts);
+    playSfx('spawn');
+    renderCustomGiftList();
+    notify(`Spawned "${created.name}" (${created.shapeHint} wrap fit)! Close Admin to pick it up with E.`);
+  });
+});
+
+// Delivery Email Modal
+function prepareDeliveryModal() {
+  const authGate = document.getElementById('delivery-auth-gate');
+  const formWrap = document.getElementById('delivery-form-wrap');
+  document.getElementById('del-err').textContent = '';
+  if (carriedGift) {
+    document.getElementById('delivery-gift-info').textContent =
+      `Gift: "${carriedGift.name}" • ${carriedGift.shapeHint} shape • ${carriedGift.wrapMode} wrap`;
+  }
+  if (!currentUser) {
+    authGate.style.display = 'block';
+    formWrap.style.display = 'none';
+  } else {
+    authGate.style.display = 'none';
+    formWrap.style.display = 'block';
+    document.getElementById('del-sender-name').textContent = `${currentUser.name} (${currentUser.email})`;
+  }
+}
+document.getElementById('delivery-open-login').addEventListener('click', () => openModal('modal-login'));
+document.getElementById('btn-confirm-delivery').addEventListener('click', async () => {
+  if (!currentUser) { openModal('modal-login'); return; }
+  const toEmail = document.getElementById('del-email').value.trim();
+  const recipientName = document.getElementById('del-name').value.trim();
+  const message = document.getElementById('del-msg').value.trim() || 'Merry Christmas!';
+  const errEl = document.getElementById('del-err');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(toEmail)) {
+    errEl.textContent = 'Please enter a valid recipient email ID.';
+    return;
+  }
+  errEl.textContent = '';
+  const g = carriedGift;
+  if (!g || !g.wrapped) { closeModal('modal-delivery', true); return; }
+
+  const rec = {
+    id: 'del_' + Date.now(),
+    fromUser: currentUser.name,
+    fromEmail: currentUser.email,
+    toEmail,
+    recipientName,
+    message,
+    giftName: g.name,
+    giftShape: g.shapeHint,
+    wrapStyle: g.wrapMode,
+    sentAt: Date.now()
+  };
+  sentLedger.push(rec);
+  saveJSON(STORE_LEDGER, sentLedger);
+  refreshAccountUI();
+  renderLedgerUI();
+
+  // Optional webhook forwarding for real outbound email delivery
+  if (webhookUrl) {
+    try {
+      fetch(webhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(rec)
+      }).catch(() => {});
+    } catch (e) {}
+  }
+
+  dispatchCarriedGift(toEmail);
+  document.getElementById('del-email').value = '';
+  document.getElementById('del-name').value = '';
+  closeModal('modal-delivery', true);
+});
+
+function isInWrappingZone() {
+  const p = camera.position;
+  return p.x >= 24 && p.x <= 54 && p.z >= -9.5 && p.z <= 9.5;
+}
+function isInDispatchZone() {
+  const p = camera.position;
+  return p.x >= -13 && p.x <= 13 && p.z >= 25.5 && p.z <= 52;
+}
+
+const tmpDir = new THREE.Vector3();
+const tmpToGift = new THREE.Vector3();
+const tmpGiftPos = new THREE.Vector3();
+function findTargetGift() {
+  if (carriedGift) return null;
+  camera.getWorldDirection(tmpDir);
+  let best = null, bestScore = Infinity;
+  for (const g of pickableGifts) {
+    if (g.status !== 'world') continue;
+    g.mesh.getWorldPosition(tmpGiftPos);
+    const dist = camera.position.distanceTo(tmpGiftPos);
+    if (dist > 3.5) continue;
+    tmpToGift.subVectors(tmpGiftPos, camera.position).normalize();
+    const dot = tmpDir.dot(tmpToGift);
+    if (dot < 0.4 && dist > 2.0) continue;
+    const score = dist - dot * 1.4;
+    if (score < bestScore) { bestScore = score; best = g; }
+  }
+  return best;
+}
+
+function notify(t) {
+  toast.textContent = t;
+  toast.style.opacity = 1;
+  clearTimeout(notify.timer);
+  notify.timer = setTimeout(() => toast.style.opacity = 0, 3400);
+}
+
+function pickUpGift(g) {
+  carriedGift = g;
+  g.status = 'carried';
+  scene.attach(g.mesh);
+  heldMount.add(g.mesh);
+  g.mesh.position.set(0, 0, 0);
+  g.mesh.rotation.set(0.14, 0.25, 0);
+  const normScale = 0.36 / Math.max(g.maxDim, 0.25);
+  g.mesh.scale.setScalar(normScale);
+  g.mesh.traverse(c => { if (c.isMesh) { c.castShadow = false; c.receiveShadow = false; } });
+  pickupAnim = 1;
+  playSfx('pickup');
+  updateCounters('carried');
+  renderCustomGiftList();
+  notify(g.wrapped ? `Carrying wrapped "${g.name}"! Head to Grand Dispatch.` : `Picked up "${g.name}"! Carry it to the Wrapping Atelier and press E.`);
+}
+
+function wrapCarriedGift() {
+  if (!carriedGift || carriedGift.wrapped) return;
+  applyWrappedVisual(carriedGift);
+  packedCount++;
+  wrapAnim = 1;
+  playSfx('wrap');
+  const wp = new THREE.Vector3();
+  heldMount.getWorldPosition(wp);
+  spawnSparkles(wp, carriedGift.isCustom ? 30 : 22);
+  updateCounters('packed');
+  renderCustomGiftList();
+  notify(carriedGift.isCustom
+    ? `Wrapped "${carriedGift.name}" to fit its ${carriedGift.shapeHint} shape! Take it to Grand Dispatch.`
+    : 'Gift wrapped with gold ribbon! Carry it to Grand Dispatch.');
+}
+
+function dispatchCarriedGift(toEmail = '') {
+  if (!carriedGift || !carriedGift.wrapped) return;
+  const g = carriedGift;
+  carriedGift = null;
+  g.status = 'dispatched';
+  dispatchedCount++;
+  dispatchAnim = 1;
+  playSfx('dispatch');
+
+  scene.add(g.mesh);
+  g.mesh.scale.setScalar(0.88);
+  g.mesh.rotation.set(0, (Math.random() - 0.5) * 0.25, 0);
+  g.mesh.traverse(c => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
+  const beltIdx = (dispatchedCount - 1) % beltZs.length;
+  const beltZ = beltZs[beltIdx];
+  const halfH = (g.h * 0.88) / 2;
+  g.mesh.position.set(-7.5, 1.36 + halfH, beltZ);
+  g.beltIndex = beltIdx;
+  conveyorQueue.push(g);
+  spawnSparkles(g.mesh.position.clone().add(new THREE.Vector3(0, 0.35, 0)), 26);
+  if (conveyorQueue.length > 18) {
+    const old = conveyorQueue.shift();
+    scene.remove(old.mesh);
+  }
+  updateCounters('dispatched');
+  renderCustomGiftList();
+  notify(toEmail
+    ? `Ho ho ho! "${g.name}" dispatched to ${toEmail}! (View in Admin → Ledger)`
+    : 'Ho ho ho! Gift dispatched to the sleigh!');
+}
+
+function dropCarriedGift() {
+  if (!carriedGift) return;
+  const g = carriedGift;
+  carriedGift = null;
+  g.status = 'world';
+  scene.add(g.mesh);
+  g.mesh.scale.setScalar(1);
+  g.mesh.rotation.set(0, yaw, 0);
+  g.mesh.traverse(c => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
+  const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+  const dropPos = camera.position.clone().addScaledVector(forward, 1.65);
+  dropPos.x = Math.max(-56, Math.min(56, dropPos.x));
+  dropPos.z = Math.max(-56, Math.min(56, dropPos.z));
+  dropPos.y = g.h / 2;
+  g.mesh.position.copy(dropPos);
+  playSfx('drop');
+  updateCounters('carried');
+  renderCustomGiftList();
+  notify('Gift set down gently.');
+}
+
+function interact() {
+  if (!locked || activeModal) return;
+  if (carriedGift) {
+    if (!carriedGift.wrapped && isInWrappingZone()) { wrapCarriedGift(); return; }
+    if (carriedGift.wrapped && isInDispatchZone()) { openModal('modal-delivery'); return; }
+    if (!carriedGift.wrapped && isInDispatchZone()) { notify('Wrap this gift first at the Wrapping Atelier!'); return; }
+    if (carriedGift.wrapped && isInWrappingZone()) { notify('Already wrapped! Carry it to Grand Dispatch.'); return; }
+  } else {
+    const target = findTargetGift();
+    if (target) { pickUpGift(target); return; }
+  }
+  let nearest = null, dist = 999;
+  for (const o of interactables) {
+    const d = camera.position.distanceTo(o.p);
+    if (d < o.r && d < dist) { nearest = o; dist = d; }
+  }
+  if (nearest) notify(nearest.name + ' — ' + nearest.description);
+}
+
+function start() {
+  if (!musicStarted && musicEnabled) startMusic();
+  renderer.domElement.requestPointerLock();
+}
+document.getElementById('start').addEventListener('click', start);
+document.addEventListener('pointerlockchange', () => {
+  locked = document.pointerLockElement === renderer.domElement;
+  if (!activeModal) center.style.display = locked ? 'none' : 'flex';
+});
+document.addEventListener('mousemove', e => {
+  if (!locked || activeModal) return;
+  const dx = e.movementX * 0.0022;
+  const dy = e.movementY * 0.0022;
+  yaw -= dx;
+  pitch = Math.max(-1.45, Math.min(1.45, pitch - dy));
+  swayX = Math.max(-0.08, Math.min(0.08, swayX - dx * 0.35));
+  swayY = Math.max(-0.08, Math.min(0.08, swayY + dy * 0.35));
+});
+document.addEventListener('keydown', e => {
+  const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
+  if (e.code === 'Escape' && activeModal) { closeModal(activeModal, false); return; }
+  if (e.code === 'Tab' && !typing) {
+    e.preventDefault();
+    if (activeModal === 'modal-admin') closeModal('modal-admin', true);
+    else openModal('modal-admin');
+    return;
+  }
+  if (typing || activeModal) return;
+  keys[e.code] = true;
+  if (e.code === 'KeyE') interact();
+  if (e.code === 'KeyQ' && locked) dropCarriedGift();
+  if (e.code === 'KeyM') toggleMusic();
+});
+document.addEventListener('keyup', e => keys[e.code] = false);
+document.addEventListener('click', e => {
+  if (!locked && !activeModal && center.style.display === 'none' && e.target === renderer.domElement) start();
+});
+
+const clock = new THREE.Clock();
+function clampWorld() {
+  const p = camera.position;
+  p.x = Math.max(-57, Math.min(57, p.x));
+  p.z = Math.max(-57, Math.min(57, p.z));
+  if (Math.abs(p.x) > 17 && Math.abs(p.x) < 20 && Math.abs(p.z) > 17) p.x = Math.sign(p.x) * 17;
+  if (Math.abs(p.z) > 17 && Math.abs(p.z) < 20 && Math.abs(p.x) > 17) p.z = Math.sign(p.z) * 17;
+}
+function getRoom() {
+  const p = camera.position;
+  if (p.x < -20 && p.z < -20) return 'TOY ENGINE ROOM';
+  if (p.x < -20) return 'TOY STORAGE';
+  if (p.x > 20) return 'WRAPPING ATELIER';
+  if (p.z > 20) return 'GRAND DISPATCH';
+  if (p.z < -20) return 'SANTA’S OFFICE';
+  return 'MAIN GIFT HALL';
+}
+
+function updateHands(dt, t, moveSpeed) {
+  const targetCarry = carriedGift ? 1 : 0;
+  carryBlend += (targetCarry - carryBlend) * Math.min(1, dt * 10);
+  swayX *= Math.pow(0.02, dt);
+  swayY *= Math.pow(0.02, dt);
+
+  pickupAnim = Math.max(0, pickupAnim - dt * 3.2);
+  wrapAnim = Math.max(0, wrapAnim - dt * 2.1);
+  dispatchAnim = Math.max(0, dispatchAnim - dt * 3.0);
+
+  if (moveSpeed > 0.2 && onGround) bobPhase += dt * (moveSpeed > 7 ? 13.5 : 8.8);
+  const bobAmp = moveSpeed > 0.2 && onGround ? (moveSpeed > 7 ? 0.026 : 0.015) : 0.005;
+  const idleY = Math.sin(t * 2.1) * 0.008;
+  const bobX = Math.cos(bobPhase) * bobAmp * 0.8 + swayX;
+  const bobY = Math.abs(Math.sin(bobPhase)) * bobAmp + idleY + swayY;
+
+  const liftDip = -Math.sin(pickupAnim * Math.PI) * 0.09;
+  const wrapBounce = Math.sin(wrapAnim * Math.PI * 3) * 0.032 * wrapAnim;
+  const dispatchPush = -Math.sin(dispatchAnim * Math.PI) * 0.16;
+
+  const rx = THREE.MathUtils.lerp(0.42, 0.36, carryBlend);
+  const ry = THREE.MathUtils.lerp(-0.44, -0.39, carryBlend) + bobY + liftDip + wrapBounce;
+  const rz = THREE.MathUtils.lerp(-0.22, -0.28, carryBlend) + dispatchPush;
+  const pitchArm = THREE.MathUtils.lerp(0.24, 0.29, carryBlend) + Math.sin(pickupAnim * Math.PI) * 0.16;
+  const yawArm = THREE.MathUtils.lerp(0.28, 0.35, carryBlend) - Math.sin(wrapAnim * Math.PI * 2) * 0.08;
+  const rollArm = THREE.MathUtils.lerp(0.06, 0.1, carryBlend);
+
+  leftArm.root.position.set(-rx + bobX, ry, rz);
+  leftArm.root.rotation.set(pitchArm, -yawArm, rollArm);
+  rightArm.root.position.set(rx + bobX, ry + (wrapBounce * -0.5), rz);
+  rightArm.root.rotation.set(pitchArm, yawArm, -rollArm);
+
+  heldMount.position.set(bobX * 0.9, -0.25 + bobY * 0.9 + liftDip + wrapBounce * 1.6, -0.74 + dispatchPush * 0.6);
+  heldMount.rotation.set(0.14 + Math.sin(t * 2.1) * 0.02, wrapAnim * Math.PI * 2, Math.cos(bobPhase) * bobAmp * 0.9);
+
+  const lookDown = Math.max(0, -pitch);
+  santaBelly.visible = lookDown > 0.12;
+  santaBelly.position.set(0, Math.min(0.32, lookDown * 0.28) + bobY * 0.4, 0);
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.04);
+  const t = clock.elapsedTime;
+
+  // Snow, tree sparkles, spinning gears, fireplace flames & animated conveyor belt
+  snow.rotation.y = Math.sin(t * 0.08) * 0.04;
+  const arr = snowGeo.attributes.position.array;
+  for (let i = 0; i < snowN; i++) {
+    arr[i * 3 + 1] -= snowVel[i] * dt;
+    if (arr[i * 3 + 1] < 0) { arr[i * 3 + 1] = 22; arr[i * 3] = (Math.random() - 0.5) * 110; }
+  }
+  snowGeo.attributes.position.needsUpdate = true;
+
+  const tmArr = treeMagicGeo.attributes.position.array;
+  for (let i = 0; i < treeMagicN; i++) {
+    tmArr[i * 3 + 1] += dt * (0.45 + (i % 4) * 0.12);
+    if (tmArr[i * 3 + 1] > 6.2) tmArr[i * 3 + 1] = 0.2;
+  }
+  treeMagicGeo.attributes.position.needsUpdate = true;
+  treeMagic.rotation.y = t * 0.3;
+
+  star.rotation.y = t * 0.7;
+  fireLight.intensity = 3.8 + Math.sin(t * 11) * 0.65;
+  flameMeshes.forEach((fl, i) => {
+    fl.position.y = 1.2 + (i % 2) * 0.24 + Math.sin(t * 9 + i * 1.4) * 0.14;
+    fl.scale.setScalar(0.88 + Math.sin(t * 13 + i) * 0.2);
+  });
+  spinningGears.forEach((gear, i) => { gear.rotation.z += dt * (i % 2 ? 0.65 : -0.55); });
+  beltTex.offset.x -= dt * 0.42;
+
+  for (const g of conveyorQueue) {
+    if (g.mesh.position.x < 8.8) g.mesh.position.x += dt * 1.45;
+    else g.mesh.position.x = -7.5;
+  }
+
+  for (let i = sparkles.length - 1; i >= 0; i--) {
+    const sp = sparkles[i];
+    sp.life += dt;
+    if (sp.life >= sp.maxLife) { scene.remove(sp.mesh); sparkles.splice(i, 1); continue; }
+    sp.vel.y -= 5.2 * dt;
+    sp.mesh.position.addScaledVector(sp.vel, dt);
+    sp.mesh.rotation.x += dt * 7;
+    sp.mesh.rotation.y += dt * 5;
+    const f = 1 - sp.life / sp.maxLife;
+    sp.mesh.scale.setScalar(f);
+    sp.mesh.material.opacity = f;
+  }
+
+  const showWrap = carriedGift && !carriedGift.wrapped;
+  const showDispatch = carriedGift && carriedGift.wrapped;
+  const wp = 1 + 0.035 * Math.sin(t * 5);
+  wrapBeacon.material.opacity = showWrap ? 0.35 + 0.35 * Math.sin(t * 5) : 0;
+  wrapBeacon.scale.set(showWrap ? 1.45 * wp : 1.45, showWrap ? 0.85 * wp : 0.85, 1);
+  dispatchBeacon.material.opacity = showDispatch ? 0.35 + 0.35 * Math.sin(t * 5) : 0;
+  dispatchBeacon.scale.set(showDispatch ? 1.3 * wp : 1.3, showDispatch ? 1.05 * wp : 1.05, 1);
+
+  let moveSpeed = 0;
+  if (locked && !activeModal) {
+    camera.rotation.order = 'YXZ';
+    camera.rotation.y = yaw;
+    camera.rotation.x = pitch;
+    const speed = (keys.ShiftLeft || keys.ShiftRight) ? 10 : 5.4;
+    const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+    const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+    let move = new THREE.Vector3();
+    if (keys.KeyW) move.add(forward);
+    if (keys.KeyS) move.sub(forward);
+    if (keys.KeyD) move.add(right);
+    if (keys.KeyA) move.sub(right);
+    if (move.lengthSq() > 0) {
+      move.normalize().multiplyScalar(speed * dt);
+      camera.position.add(move);
+      moveSpeed = speed;
+    }
+    if (keys.Space && onGround) { vy = 6.5; onGround = false; }
+    vy -= 18 * dt; camera.position.y += vy * dt;
+    if (camera.position.y < 1.72) { camera.position.y = 1.72; vy = 0; onGround = true; }
+    clampWorld();
+
+    hoveredGift = findTargetGift();
+    if (hoveredGift) {
+      const gp = new THREE.Vector3();
+      hoveredGift.mesh.getWorldPosition(gp);
+      targetRing.visible = true;
+      targetRing.position.set(gp.x, gp.y - hoveredGift.h / 2 + 0.05, gp.z);
+      targetRing.scale.setScalar(Math.max(0.8, hoveredGift.maxDim * 1.15) * (1 + 0.08 * Math.sin(t * 7)));
+    } else {
+      targetRing.visible = false;
+    }
+
+    promptEl.classList.remove('action');
+    crosshair.classList.remove('target');
+    if (carriedGift && !carriedGift.wrapped && isInWrappingZone()) {
+      promptEl.style.display = 'block';
+      promptEl.textContent = carriedGift.isCustom
+        ? `[ E ]  Wrap "${carriedGift.name}" (${carriedGift.shapeHint} fit)`
+        : '[ E ]  Wrap Gift at Atelier';
+      promptEl.classList.add('action');
+      crosshair.classList.add('target');
+    } else if (carriedGift && carriedGift.wrapped && isInDispatchZone()) {
+      promptEl.style.display = 'block';
+      promptEl.textContent = `[ E ]  Email-Dispatch "${carriedGift.name}"`;
+      promptEl.classList.add('action');
+      crosshair.classList.add('target');
+    } else if (hoveredGift) {
+      promptEl.style.display = 'block';
+      promptEl.textContent = hoveredGift.wrapped
+        ? `[ E ]  Pick Up Wrapped "${hoveredGift.name}"`
+        : `[ E ]  Pick Up "${hoveredGift.name}"`;
+      promptEl.classList.add('action');
+      crosshair.classList.add('target');
+    } else {
+      const near = interactables.find(o => camera.position.distanceTo(o.p) < o.r);
+      promptEl.style.display = near ? 'block' : 'none';
+      if (near) promptEl.textContent = '[ E ]  ' + near.name;
+    }
+    roomLabel.textContent = getRoom();
+  } else {
+    targetRing.visible = false;
+    promptEl.style.display = 'none';
+  }
+
+  updateHands(dt, t, moveSpeed);
+  renderer.render(scene, camera);
+}
+animate();
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+{
+  "name": "christmas-gift-world",
+  "version": "1.0.0",
+  "description": "Phase 1 — Christmas Gift World: Cartoon-Realistic 3D Game with Player Auth, Personal Houses, Admin 3D Gift Manager, Search & Real Gift Delivery",
+  "type": "module",
+  "main": "server/index.js",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "seed": "node server/seed.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.1",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "multer": "^2.0.0",
+    "three": "^0.170.0"
+  }
+}
