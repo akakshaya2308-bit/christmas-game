@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Christmas Gift World — Phase 1
 
 A full-stack, cartoon-realistic 3D Christmas gaming experience built with **Three.js**, **Express**, and **Node SQLite** (`node:sqlite`, zero native build required).
@@ -56,3 +57,6 @@ Configured via `.env` (see `.env.example`):
 ## Legacy Prototype
 
 The original single-file prototype is preserved at `santas_gift_warehouse.html` for reference.
+=======
+# christmas-game
+>>>>>>> d1de989c4e22dd4b562b3d1b63612080d98f0b79
